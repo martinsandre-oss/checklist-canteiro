@@ -29,6 +29,8 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
-    androidResources { noCompress 'js' }
-    lint { checkReleaseBuilds false; abortOnError false }
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
 }
