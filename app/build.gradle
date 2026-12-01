@@ -1,0 +1,33 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'br.com.martins.checklist'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'br.com.martins.checklist'
+        minSdk 29
+        targetSdk 34
+        versionCode (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
+        versionName "1." + (System.getenv('GITHUB_RUN_NUMBER') ?: '0')
+    }
+    signingConfigs {
+        fixa {
+            storeFile file('checklist.keystore')
+            storePassword 'checklist123'
+            keyAlias 'checklist'
+            keyPassword 'checklist123'
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.fixa
+        }
+        debug { signingConfig signingConfigs.fixa }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    androidResources { noCompress 'js' }
+}

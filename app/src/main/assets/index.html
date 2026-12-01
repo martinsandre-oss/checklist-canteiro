@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Checklist Canteiro</title>
+<style>
+:root{color-scheme:light dark;--bg:#eeede8;--card:#fff;--ink:#17171a;--mute:#62625f;--line:#d9d8d1;--acc:#ff5a1f;--acc-ink:#1a0a00;--ok:#18804a;--nc:#c8281c;--na:#6b6b68;--soft:#f6f5f1}
+@media(prefers-color-scheme:dark){:root{--bg:#121214;--card:#1c1c20;--ink:#eceae4;--mute:#a2a29c;--line:#2e2e34;--ok:#3fbf78;--nc:#ff6b5e;--na:#8f8f8a;--soft:#232328}}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Roboto,system-ui,sans-serif;overflow-x:clip;padding-bottom:110px}
+.cond{font-family:"sans-serif-condensed","Roboto Condensed",Roboto,sans-serif;font-weight:700}
+.wrap{max-width:760px;margin:0 auto;padding:0 14px}
+header{background:#17171a;color:#f3f1ea;border-bottom:6px solid var(--acc)}
+header .wrap{padding-top:18px;padding-bottom:16px}
+h1{font:700 30px/1.08 "sans-serif-condensed",Roboto,sans-serif;margin:0 0 2px}
+.sub{color:#b9b7ae;font-size:15px}
+.meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+.meta.hide{display:none}
+.meta label{display:block;font-size:13px;color:#b9b7ae}
+.meta input,.meta select{width:100%;font:16px Roboto,sans-serif;padding:9px 10px;border-radius:8px;border:1px solid #3a3a40;background:#232328;color:#f3f1ea;min-height:44px}
+.full{grid-column:1/-1}
+.vrow{display:flex;gap:8px;align-items:end;grid-column:1/-1}.vrow>div{flex:1}
+.hbtn{background:none;border:0;color:#b9b7ae;padding:6px 0;min-height:36px;font-size:14px;text-decoration:underline}
+button{font:600 15px Roboto,sans-serif;min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.btn-acc{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}
+.btn-dark{background:#2a2a30;border-color:#3a3a40;color:#f3f1ea}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 10px;align-items:center}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:var(--card);padding:0 12px}.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.spacer{flex:1}
+ol{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.it{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.it.st-ok{border-left:6px solid var(--ok)}.it.st-nc{border-left:6px solid var(--nc)}.it.st-na{border-left:6px solid var(--na)}
+.it.wait{outline:3px solid var(--acc)}
+.hd{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 10px;flex-wrap:wrap}
+.num{font:700 20px "sans-serif-condensed",sans-serif;color:var(--mute);width:26px;text-align:right;flex:none}
+.ttl{flex:1;text-align:left;border:0;background:none;padding:6px 0;min-height:44px;font:600 17px Roboto,sans-serif;color:var(--ink)}
+.badges{display:block;font:400 13px Roboto,sans-serif;color:var(--mute)}
+.chips{display:flex;gap:4px;width:100%;padding-left:34px}
+.chip{flex:1;font:700 15px "sans-serif-condensed",sans-serif;background:var(--soft)}
+.chip[data-s=ok][aria-pressed=true]{background:var(--ok);border-color:var(--ok);color:#fff}
+.chip[data-s=nc][aria-pressed=true]{background:var(--nc);border-color:var(--nc);color:#fff}
+.chip[data-s=na][aria-pressed=true]{background:var(--na);border-color:var(--na);color:#fff}
+.bd{padding:4px 12px 14px;display:grid;gap:12px;border-top:1px dashed var(--line)}
+.shoot{display:grid;grid-template-columns:2fr 1fr;gap:8px;padding-top:10px}
+.shoot button{min-height:56px;font-size:16px}
+.ph{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.ph figure{margin:0}
+.ph img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;display:block;background:var(--soft)}
+.ph figcaption{font-size:12px;color:var(--mute);margin-top:2px;white-space:nowrap}
+textarea,.fld input{width:100%;font:16px/1.45 Roboto,sans-serif;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--soft);color:var(--ink)}
+textarea{min-height:76px;resize:vertical}
+.fld{display:flex;gap:8px;align-items:center}.fld input{max-width:140px}.fld span{color:var(--mute);white-space:nowrap}
+.lbl{font-size:13px;color:var(--mute);margin-bottom:-8px}
+.edit input.nm{flex:1;font:600 16px Roboto,sans-serif;padding:9px;border-radius:8px;border:1px solid var(--line);background:var(--soft);color:var(--ink);min-height:44px}
+.addrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.addrow input,.addrow select{font:16px Roboto,sans-serif;padding:9px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:44px}.addrow input{flex:1}
+.empty{padding:28px;text-align:center;color:var(--mute);background:var(--card);border-radius:12px;border:1px dashed var(--line)}
+.wait-bar{position:sticky;top:0;z-index:6;background:var(--acc);color:var(--acc-ink);display:none}
+.wait-bar.on{display:block}
+.wait-bar .wrap{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding-top:8px;padding-bottom:8px}
+.wait-bar b{flex:1;font-size:15px}
+.wait-bar button{background:#fff;border-color:#fff;color:#17171a;min-height:40px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);z-index:5;padding-bottom:env(safe-area-inset-bottom)}
+.bar .wrap{display:flex;gap:10px;align-items:center;padding-top:10px;padding-bottom:10px}
+.prog{flex:1}.prog b{font:700 18px "sans-serif-condensed",sans-serif}
+.meter{height:8px;border-radius:4px;background:var(--soft);overflow:hidden;margin-top:4px;display:flex}
+.meter i{display:block;height:100%}
+.sv{font-size:13px;color:var(--mute)}
+.ov{position:fixed;inset:0;background:rgba(10,10,12,.9);display:none;z-index:10;align-items:center;justify-content:center;padding:14px}
+.ov.on{display:flex}
+.ov img{max-width:100%;max-height:74vh;border-radius:8px}
+.box{background:var(--card);color:var(--ink);border-radius:12px;padding:18px;max-width:420px;width:100%}
+.box p{margin:0 0 12px}.box input{width:100%;font:16px Roboto,sans-serif;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--soft);color:var(--ink);margin-bottom:12px}
+.row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.lb{display:flex;flex-direction:column;align-items:center;gap:10px;color:#eee;text-align:center}
+</style>
+</head>
+<body>
+<div class="wait-bar" id="wait"><div class="wrap"><b id="waitTxt"></b><button type="button" id="wscan">Buscar fotos</button><button type="button" id="wdone">Concluir</button></div></div>
+<header><div class="wrap">
+  <h1 id="h1">Checklist de canteiro</h1>
+  <div class="sub" id="sub"></div>
+  <button type="button" class="hbtn" id="tmeta">Dados da vistoria</button>
+  <div class="meta hide" id="meta">
+    <div class="vrow"><div><label for="vsel">Vistoria</label><select id="vsel"></select></div><button class="btn-dark" id="vnew" type="button">+ Nova</button></div>
+    <div><label for="f-local">Canteiro / obra</label><input id="f-local" data-f="local"></div>
+    <div><label for="f-ref">Referência</label><input id="f-ref" data-f="ref" placeholder="ex.: dez/26"></div>
+    <div><label for="f-data">Data da vistoria</label><input id="f-data" data-f="data" type="date"></div>
+    <div><label for="f-resp">Responsável</label><input id="f-resp" data-f="resp"></div>
+  </div>
+</div></header>
+<main class="wrap">
+  <div class="tools">
+    <div class="seg" role="group" aria-label="Filtro">
+      <button type="button" data-flt="all" aria-pressed="true">Todos</button>
+      <button type="button" data-flt="pend" aria-pressed="false">Pendentes</button>
+      <button type="button" data-flt="nc" aria-pressed="false">NC</button>
+    </div>
+    <span class="spacer"></span>
+    <button type="button" id="bedit">Editar itens</button>
+    <button type="button" class="btn-acc" id="brep">Relatório</button>
+  </div>
+  <ol id="list"></ol>
+  <div id="addwrap"></div>
+</main>
+<div class="bar"><div class="wrap">
+  <div class="prog"><b id="pt">0 de 0</b> <span class="sv" id="pc"></span><div class="meter" id="meter"></div></div>
+</div></div>
+<div class="ov" id="ov"></div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const A=window.Android||{loadState:()=>'',saveState:()=>true,ready:()=>{},openTimestamp:()=>alert('Só no celular'),scanNow:()=>{},finishPending:()=>{},pickGallery:()=>{},deletePhoto:()=>{},saveReport:()=>{},toast:m=>console.log(m),exitApp:()=>{},hasTimestamp:()=>false};
+const ITEMS=[['Foto entrada canteiro'],['Lava rodas'],['Foto vestiário'],['Foto banheiro'],['Foto refeitório'],['Foto áreas ADM'],['Foto almoxarifado'],['Foto bebedouro'],['Foto lixeiras'],['Foto baia agregados'],['Foto caçamba lixo comum'],['Foto caçamba madeira'],['Foto caçamba recicláveis'],['Foto caçamba RCC'],['Foto árvores isoladas'],['Foto kit de mitigação'],['Medição de ruído','medicao','dB(A)'],['Medição de fumaça','medicao','Ringelmann']];
+let S=null,flt='all',editing=false,open=new Set(),timer=null,waiting=null;
+
+const V=()=>S.vistorias.find(v=>v.id===S.cur)||S.vistorias[0];
+const E=id=>{const v=V();return v.entries[id]||(v.entries[id]={st:'',obs:'',val:'',photos:[]})};
+const IT=id=>S.items.find(i=>i.id===id);
+function fmtT(t){if(!t)return'';const d=new Date(t);return d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+' '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}
+function badge(it,e){return[e.photos.length?e.photos.length+(e.photos.length>1?' fotos':' foto'):'sem foto',e.obs?'com observação':'',it.kind==='medicao'&&e.val?e.val+' '+(it.unit||''):''].filter(Boolean).join(' · ')}
+
+function renderHead(){
+  const v=V();
+  $('#h1').textContent=v.local||'Checklist de canteiro';
+  $('#sub').textContent=(v.ref?'Vistoria '+v.ref:'Vistoria')+(v.data?' · '+v.data.split('-').reverse().join('/'):'');
+  $('#vsel').innerHTML=S.vistorias.map(x=>`<option value="${esc(x.id)}"${x.id===S.cur?' selected':''}>${esc((x.local||'Canteiro')+' — '+(x.ref||'sem ref.'))}</option>`).join('');
+  for(const i of document.querySelectorAll('[data-f]'))if(document.activeElement!==i)i.value=v[i.dataset.f]||'';
+}
+function renderList(){
+  const v=V(),L=$('#list');
+  let rows=S.items.map((it,n)=>({it,n,e:v.entries[it.id]}));
+  if(!editing&&flt==='pend')rows=rows.filter(r=>!(r.e&&r.e.st));
+  if(!editing&&flt==='nc')rows=rows.filter(r=>r.e&&r.e.st==='nc');
+  if(editing){
+    L.className='edit';
+    L.innerHTML=rows.map(({it,n})=>`<li class="it"><div class="hd"><span class="num">${n+1}</span><input class="nm" data-ren="${esc(it.id)}" value="${esc(it.label)}" aria-label="Nome do item ${n+1}">
+      <button type="button" data-mv="${esc(it.id)}" data-d="-1" aria-label="Subir">↑</button><button type="button" data-mv="${esc(it.id)}" data-d="1" aria-label="Descer">↓</button><button type="button" data-rm="${esc(it.id)}">Remover</button></div></li>`).join('');
+  }else if(!rows.length){L.className='';L.innerHTML=`<li class="empty">${flt==='nc'?'Nenhum item não conforme.':'Tudo verificado.'}</li>`}
+  else{
+    L.className='';
+    L.innerHTML=rows.map(({it,n,e})=>{
+      e=e||{st:'',obs:'',val:'',photos:[]};const o=open.has(it.id);
+      const chips=[['ok','OK'],['nc','NC'],['na','N/A']].map(([s,t])=>`<button type="button" class="chip" data-s="${s}" data-id="${esc(it.id)}" aria-pressed="${e.st===s}">${t}</button>`).join('');
+      const body=o?`<div class="bd"><div class="shoot"><button type="button" class="btn-acc" data-ts="${esc(it.id)}">Timestamp Camera</button><button type="button" data-gal="${esc(it.id)}">Galeria</button></div>
+          ${e.photos.length?`<div class="ph">${e.photos.map((p,k)=>`<figure><img src="photos/${esc(p.f)}" alt="Foto ${k+1}" data-view="${esc(it.id)}" data-k="${k}" loading="lazy"><figcaption>${esc(fmtT(p.t))}</figcaption></figure>`).join('')}</div>`:''}
+          ${it.kind==='medicao'?`<div class="lbl">Valor medido</div><div class="fld"><input inputmode="decimal" data-val="${esc(it.id)}" value="${esc(e.val)}" aria-label="Valor medido"><span>${esc(it.unit||'')}</span></div>`:''}
+          <div class="lbl">Observações</div><textarea data-obs="${esc(it.id)}" placeholder="Situação encontrada, pendências, recomendação…">${esc(e.obs)}</textarea></div>`:'';
+      return `<li class="it${e.st?' st-'+e.st:''}${waiting===it.id?' wait':''}" id="li-${esc(it.id)}"><div class="hd"><span class="num">${n+1}</span><button type="button" class="ttl" data-tog="${esc(it.id)}">${esc(it.label)}<span class="badges">${esc(badge(it,e))}</span></button><div class="chips">${chips}</div></div>${body}</li>`;
+    }).join('');
+  }
+  $('#addwrap').innerHTML=editing?`<div class="addrow"><input id="nlab" placeholder="Novo item" aria-label="Novo item"><select id="nkind" aria-label="Tipo"><option value="foto">Foto / verificação</option><option value="medicao">Medição</option></select><input id="nunit" placeholder="Unidade" style="max-width:110px;flex:none" aria-label="Unidade"><button type="button" class="btn-acc" id="nadd">Adicionar</button></div>`:'';
+  $('#bedit').textContent=editing?'Concluir':'Editar itens';
+}
+function renderProg(){
+  const v=V(),n=S.items.length,c={ok:0,nc:0,na:0};
+  for(const it of S.items){const e=v.entries[it.id];if(e&&c[e.st]!==undefined)c[e.st]++}
+  $('#pt').textContent=`${c.ok+c.nc+c.na} de ${n} verificados`;
+  $('#pc').textContent=c.nc?`· ${c.nc} NC`:'';
+  $('#meter').innerHTML=['ok','nc','na'].map(s=>`<i style="width:${n?c[s]/n*100:0}%;background:var(--${s})"></i>`).join('');
+}
+function renderWait(){const w=$('#wait');if(waiting&&IT(waiting)){$('#waitTxt').textContent='Fotos do Timestamp entram em: '+IT(waiting).label;w.classList.add('on')}else w.classList.remove('on')}
+function render(){renderHead();renderList();renderProg();renderWait()}
+function save(){clearTimeout(timer);timer=setTimeout(()=>{if(!A.saveState(JSON.stringify(S)))A.toast('Erro ao salvar')},600)}
+function saveNow(){clearTimeout(timer);A.saveState(JSON.stringify(S))}
+
+function modal(html,withInput,def){return new Promise(res=>{const ov=$('#ov');ov.innerHTML=`<div class="box" role="dialog"><p>${html}</p>${withInput?`<input id="mi" value="${esc(def||'')}">`:''}<div class="row"><button type="button" id="mc">Cancelar</button><button type="button" class="btn-acc" id="mo">OK</button></div></div>`;ov.classList.add('on');const fin=v=>{ov.classList.remove('on');ov.innerHTML='';res(v)};$('#mc').onclick=()=>fin(null);$('#mo').onclick=()=>fin(withInput?$('#mi').value:true);if(withInput)$('#mi').focus()})}
+function viewer(id,k){
+  const e=E(id),it=IT(id),p=e.photos[k];if(!p)return;const ov=$('#ov');
+  ov.innerHTML=`<div class="lb"><img src="photos/${esc(p.f)}" alt=""><div>${esc(it.label)} · ${esc(fmtT(p.t))} · ${k+1}/${e.photos.length}</div><div class="row">${k>0?'<button type="button" id="lp">‹</button>':''}${k<e.photos.length-1?'<button type="button" id="ln">›</button>':''}<button type="button" id="ld">Excluir</button><button type="button" class="btn-acc" id="lc">Fechar</button></div></div>`;
+  ov.classList.add('on');const close=()=>{ov.classList.remove('on');ov.innerHTML=''};
+  $('#lc').onclick=close;if($('#lp'))$('#lp').onclick=()=>viewer(id,k-1);if($('#ln'))$('#ln').onclick=()=>viewer(id,k+1);
+  $('#ld').onclick=async()=>{close();if(!await modal('Excluir esta foto?'))return;e.photos.splice(k,1);A.deletePhoto(p.f);render();saveNow()};
+}
+
+/* chamadas do Android */
+window.onPhotos=(id,arr)=>{if(!S||!IT(id))return;const e=E(id);const have=new Set(e.photos.map(p=>p.f));for(const p of arr)if(!have.has(p.f))e.photos.push(p);open.add(id);render();saveNow();A.toast(arr.length+(arr.length>1?' fotos adicionadas':' foto adicionada')+' em '+IT(id).label);const li=document.getElementById('li-'+id);if(li)li.scrollIntoView({block:'center'})};
+window.onPending=id=>{waiting=id;if(S){renderList();renderWait()}};
+window.onBack=()=>{const ov=$('#ov');if(ov.classList.contains('on')){ov.classList.remove('on');ov.innerHTML='';return}if(editing){editing=false;renderList();return}saveNow();A.exitApp()};
+
+/* relatório .docx */
+function loadDocx(){return window.docx?Promise.resolve(window.docx):new Promise((res,rej)=>{const s=document.createElement('script');s.src='docx.umd.js';s.onload=()=>res(window.docx);s.onerror=rej;document.head.appendChild(s)})}
+async function imgData(f){const r=await fetch('photos/'+f);if(!r.ok)throw 0;const b=await r.blob();const bm=await createImageBitmap(b);return{buf:await b.arrayBuffer(),w:bm.width,h:bm.height}}
+const b64=blob=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(blob)});
+async function report(){
+  const btn=$('#brep');btn.disabled=true;btn.textContent='Gerando…';
+  try{
+    const D=await loadDocx(),v=V(),stT={ok:'Conforme',nc:'Não conforme',na:'Não se aplica','':'Pendente'};
+    const P=(t,o={})=>new D.Paragraph({children:[new D.TextRun({text:t,bold:o.b,size:o.s,color:o.c})],spacing:{after:o.a??80}});
+    const cell=(t,b,w,fill)=>new D.TableCell({width:{size:w,type:D.WidthType.PERCENTAGE},shading:fill?{fill,type:D.ShadingType.CLEAR,color:'auto'}:undefined,children:[new D.Paragraph({children:[new D.TextRun({text:t,bold:b,size:18})]})]});
+    const kids=[new D.Paragraph({heading:D.HeadingLevel.HEADING_1,children:[new D.TextRun({text:'Checklist de canteiro — '+(v.local||'')})]}),
+      P('Referência: '+(v.ref||'—')+'    Data: '+(v.data?v.data.split('-').reverse().join('/'):'—')+'    Responsável: '+(v.resp||'—'),{a:200})];
+    const hdr=new D.TableRow({tableHeader:true,children:[cell('Nº',1,6,'D9D8D1'),cell('Item',1,30,'D9D8D1'),cell('Situação',1,16,'D9D8D1'),cell('Fotos',1,8,'D9D8D1'),cell('Valor / observação',1,40,'D9D8D1')]});
+    const fill={ok:'D6F0DF',nc:'F8D5D1',na:'E6E6E3','':'FFFFFF'};
+    kids.push(new D.Table({width:{size:100,type:D.WidthType.PERCENTAGE},rows:[hdr,...S.items.map((it,n)=>{const e=v.entries[it.id]||{st:'',obs:'',val:'',photos:[]};const vo=[it.kind==='medicao'&&e.val?e.val+' '+(it.unit||''):'',e.obs].filter(Boolean).join(' — ');return new D.TableRow({children:[cell(String(n+1),0,6),cell(it.label,0,30),cell(stT[e.st||''],1,16,fill[e.st||'']),cell(String(e.photos.length),0,8),cell(vo||'—',0,40)]})})]}));
+    let i=0;const tot=S.items.reduce((a,it)=>a+((v.entries[it.id]||{photos:[]}).photos.length),0);
+    for(const [n,it] of S.items.entries()){
+      const e=v.entries[it.id];if(!e||(!e.photos.length&&!e.obs&&!e.val))continue;
+      kids.push(new D.Paragraph({heading:D.HeadingLevel.HEADING_2,spacing:{before:300},children:[new D.TextRun({text:(n+1)+'. '+it.label})]}));
+      kids.push(P('Situação: '+stT[e.st||'']+(it.kind==='medicao'&&e.val?'    Valor medido: '+e.val+' '+(it.unit||''):'')));
+      if(e.obs)kids.push(P('Observações: '+e.obs));
+      for(let k=0;k<e.photos.length;k+=2){
+        const runs=[],caps=[];
+        for(const p of e.photos.slice(k,k+2)){i++;btn.textContent=`Fotos ${i}/${tot}…`;
+          try{const d=await imgData(p.f);const W=300,H=Math.round(W*d.h/d.w);runs.push(new D.ImageRun({data:d.buf,transformation:{width:W,height:Math.min(H,420)}}),new D.TextRun('   '));caps.push('Foto '+(k+caps.length+1)+(p.t?' — '+fmtT(p.t):''))}
+          catch(x){caps.push('[foto indisponível]')}}
+        kids.push(new D.Paragraph({children:runs,spacing:{before:120}}));kids.push(P(caps.join('      |      '),{s:16,c:'62625F'}));
+      }
+    }
+    const doc=new D.Document({creator:'Checklist Canteiro',title:'Checklist '+(v.local||''),styles:{default:{document:{run:{font:'Calibri',size:21}}}},sections:[{properties:{page:{margin:{top:1000,bottom:1000,left:1000,right:1000}}},children:kids}]});
+    const blob=await D.Packer.toBlob(doc);
+    const stamp=new Date();const pad=x=>String(x).padStart(2,'0');
+    const nm=('Checklist '+(v.local||'canteiro')+' '+(v.ref||'')).trim().replace(/[\\/:*?"<>|]+/g,'-')+' '+stamp.getFullYear()+pad(stamp.getMonth()+1)+pad(stamp.getDate())+'-'+pad(stamp.getHours())+pad(stamp.getMinutes())+'.docx';
+    A.saveReport(nm,await b64(blob));
+  }catch(err){A.toast('Não foi possível gerar o relatório: '+(err&&err.message||err))}
+  btn.disabled=false;btn.textContent='Relatório';
+}
+
+/* eventos */
+document.addEventListener('click',async ev=>{
+  const t=ev.target.closest('button,img');if(!t||!S)return;
+  if(t.dataset.tog){const id=t.dataset.tog;open.has(id)?open.delete(id):open.add(id);renderList();return}
+  if(t.dataset.s&&t.dataset.id){const e=E(t.dataset.id);e.st=e.st===t.dataset.s?'':t.dataset.s;renderList();renderProg();save();return}
+  if(t.dataset.ts){saveNow();waiting=t.dataset.ts;renderWait();A.openTimestamp(t.dataset.ts);return}
+  if(t.dataset.gal){saveNow();A.pickGallery(t.dataset.gal);return}
+  if(t.dataset.view){viewer(t.dataset.view,+t.dataset.k);return}
+  if(t.dataset.flt){flt=t.dataset.flt;for(const b of document.querySelectorAll('[data-flt]'))b.setAttribute('aria-pressed',b===t);renderList();return}
+  if(t.id==='wscan'){A.scanNow();return}
+  if(t.id==='wdone'){A.finishPending();return}
+  if(t.id==='tmeta'){$('#meta').classList.toggle('hide');return}
+  if(t.id==='bedit'){editing=!editing;renderList();return}
+  if(t.id==='brep'){report();return}
+  if(t.dataset.rm){const it=IT(t.dataset.rm);if(await modal('Remover o item “'+esc(it.label)+'”?')){S.items=S.items.filter(i=>i!==it);render();save()}return}
+  if(t.dataset.mv){const k=S.items.findIndex(i=>i.id===t.dataset.mv),j=k+ +t.dataset.d;if(j<0||j>=S.items.length)return;[S.items[k],S.items[j]]=[S.items[j],S.items[k]];renderList();save();return}
+  if(t.id==='nadd'){const l=$('#nlab').value.trim();if(!l)return;const k=$('#nkind').value;S.items.push({id:uid('i'),label:l,kind:k,unit:k==='medicao'?$('#nunit').value.trim():''});render();save();return}
+  if(t.id==='vnew'){const v=V();const r=await modal('Referência da nova vistoria (ex.: jan/27). Os itens são mantidos; status, fotos e observações começam em branco.',true,'');if(r===null)return;const n={id:uid('v'),local:v.local,ref:r.trim(),data:'',resp:v.resp,entries:{}};S.vistorias.push(n);S.cur=n.id;open.clear();render();saveNow();return}
+});
+document.addEventListener('input',ev=>{
+  const t=ev.target;if(!S)return;
+  if(t.dataset.obs){E(t.dataset.obs).obs=t.value;save();return}
+  if(t.dataset.val){E(t.dataset.val).val=t.value;save();return}
+  if(t.dataset.ren){const it=IT(t.dataset.ren);if(it){it.label=t.value;save()}return}
+  if(t.dataset.f){V()[t.dataset.f]=t.value;const v=V();$('#h1').textContent=v.local||'Checklist de canteiro';$('#sub').textContent=(v.ref?'Vistoria '+v.ref:'Vistoria')+(v.data?' · '+v.data.split('-').reverse().join('/'):'');save();return}
+});
+document.addEventListener('focusout',ev=>{const t=ev.target;const id=t.dataset&&(t.dataset.obs||t.dataset.val);if(!id)return;const li=t.closest('.it'),b=li&&li.querySelector('.badges');if(b)b.textContent=badge(IT(id),E(id))});
+document.addEventListener('change',ev=>{const t=ev.target;if(!S)return;if(t.id==='vsel'){S.cur=t.value;open.clear();render();saveNow()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&S)saveNow()});
+
+/* carga */
+let raw='';try{raw=A.loadState()||''}catch(e){}
+try{S=raw?JSON.parse(raw):null}catch(e){S=null}
+if(!S||!S.items){S={cur:'v1',items:ITEMS.map((x,i)=>({id:'i'+String(i+1).padStart(2,'0'),label:x[0],kind:x[1]||'foto',unit:x[2]||''})),vistorias:[{id:'v1',local:'Canteiro Oratório',ref:'dez/26',data:'',resp:'',entries:{}}]}}
+if(!S.vistorias.length)S.vistorias.push({id:'v1',local:'',ref:'',data:'',resp:'',entries:{}});
+render();
+A.ready();
+}
+</script>
+</body>
+</html>
