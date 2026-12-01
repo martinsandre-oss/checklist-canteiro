@@ -18,7 +18,22 @@ jobs:
         with:
           gradle-version: '8.7'
       - name: Compilar
-        run: gradle assembleRelease --no-daemon --stacktrace
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle assembleRelease --no-daemon --console=plain 2>&1 | tee build.log
+      - name: Registrar erro
+        if: failure()
+        shell: bash
+        run: |
+          git config user.name "build-bot"
+          git config user.email "build-bot@users.noreply.github.com"
+          git checkout --orphan build-log
+          git rm -rf --cached . > /dev/null
+          tail -n 300 build.log > erro.txt
+          git add erro.txt
+          git commit -m "log do erro"
+          git push -f origin build-log
       - name: Renomear
         run: cp app/build/outputs/apk/release/app-release.apk checklist-canteiro.apk
       - name: Publicar versão
