@@ -114,7 +114,8 @@ const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const A=window.Android||{loadState:()=>'',saveState:()=>true,ready:()=>{},openTimestamp:()=>alert('Só no celular'),scanNow:()=>{},finishPending:()=>{},pickGallery:()=>{},deletePhoto:()=>{},saveReport:()=>{},toast:m=>console.log(m),exitApp:()=>{},hasTimestamp:()=>false};
-const ITEMS=[['Foto entrada canteiro'],['Lava rodas'],['Foto vestiário'],['Foto banheiro'],['Foto refeitório'],['Foto áreas ADM'],['Foto almoxarifado'],['Foto bebedouro'],['Foto lixeiras'],['Foto baia agregados'],['Foto caçamba lixo comum'],['Foto caçamba madeira'],['Foto caçamba recicláveis'],['Foto caçamba RCC'],['Foto árvores isoladas'],['Foto kit de mitigação'],['Quadro de Gestão à Vista'],['Decantador'],['Medição de ruído','medicao','dB(A)'],['Medição de fumaça','medicao','Ringelmann']];
+const ITEMS=[['Foto entrada canteiro'],['Lava rodas'],['Foto vestiário'],['Foto banheiro'],['Foto refeitório'],['Foto áreas ADM'],['Foto almoxarifado'],['Foto bebedouro'],['Foto lixeiras'],['Foto baia agregados'],['Foto caçamba lixo comum'],['Foto caçamba madeira'],['Foto caçamba recicláveis'],['Foto caçamba RCC'],['Foto árvores isoladas'],['Foto kit de mitigação'],['Quadro de Gestão à Vista'],['Decantador'],['Contenção nos geradores'],['Lavador de mãos'],['Medição de ruído','medicao','dB(A)'],['Medição de fumaça','medicao','Ringelmann']];
+const NEW=[['gav','Quadro de Gestão à Vista'],['dec','Decantador'],['cge','Contenção nos geradores'],['lav','Lavador de mãos']];
 let S=null,flt='all',editing=false,open=new Set(),timer=null,waiting=null;
 
 const V=()=>S.vistorias.find(v=>v.id===S.cur)||S.vistorias[0];
@@ -252,11 +253,11 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&S)saveNow(
 /* carga */
 let raw='';try{raw=A.loadState()||''}catch(e){}
 try{S=raw?JSON.parse(raw):null}catch(e){S=null}
-if(!S||!S.items){S={added:['gav','dec'],cur:'v1',items:ITEMS.map((x,i)=>({id:x[0]==='Quadro de Gestão à Vista'?'gav':x[0]==='Decantador'?'dec':'i'+String(i+1).padStart(2,'0'),label:x[0],kind:x[1]||'foto',unit:x[2]||''})),vistorias:[{id:'v1',local:'Canteiro Oratório',ref:'dez/26',data:'',resp:'',entries:{}}]}}
+if(!S||!S.items){S={added:NEW.map(n=>n[0]),cur:'v1',items:ITEMS.map((x,i)=>({id:(NEW.find(n=>n[1]===x[0])||[])[0]||'i'+String(i+1).padStart(2,'0'),label:x[0],kind:x[1]||'foto',unit:x[2]||''})),vistorias:[{id:'v1',local:'Canteiro Oratório',ref:'dez/26',data:'',resp:'',entries:{}}]}}
 if(!S.vistorias.length)S.vistorias.push({id:'v1',local:'',ref:'',data:'',resp:'',entries:{}});
 /* itens novos entram uma vez em listas já existentes, antes das medições */
 {S.added=S.added||[];let ch=false;
- for(const [id,label] of [['gav','Quadro de Gestão à Vista'],['dec','Decantador']]){
+ for(const [id,label] of NEW){
   if(S.added.includes(id))continue;S.added.push(id);ch=true;
   if(S.items.some(i=>i.id===id||i.label.trim().toLowerCase()===label.toLowerCase()))continue;
   let k=S.items.findIndex(i=>i.kind==='medicao');if(k<0)k=S.items.length;
