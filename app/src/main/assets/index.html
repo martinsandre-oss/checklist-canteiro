@@ -55,6 +55,11 @@ textarea{min-height:76px;resize:vertical}
 .lbl{font-size:13px;color:var(--mute);margin-bottom:-8px}
 .edit input.nm{flex:1;font:600 16px Roboto,sans-serif;padding:9px;border-radius:8px;border:1px solid var(--line);background:var(--soft);color:var(--ink);min-height:44px}
 .addrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.addrow input,.addrow select{font:16px Roboto,sans-serif;padding:9px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:44px}.addrow input{flex:1}
+.ibar{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px;display:grid;gap:8px}
+.itabs{display:flex;gap:6px;flex-wrap:wrap}.itabs button{padding:0 10px;min-height:40px;font-size:14px}.itabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.irow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.irow label{font-size:13px;color:var(--mute)}.irow input{font:16px Roboto,sans-serif;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--soft);color:var(--ink);min-height:44px}
+.meta textarea{width:100%;font:16px Roboto,sans-serif;padding:9px 10px;border-radius:8px;border:1px solid #3a3a40;background:#232328;color:#f3f1ea;min-height:64px}
+.tipo{display:inline-block;font:700 12px Roboto,sans-serif;background:var(--acc);color:var(--acc-ink);border-radius:4px;padding:1px 6px;margin-right:6px;vertical-align:middle}
 .empty{padding:28px;text-align:center;color:var(--mute);background:var(--card);border-radius:12px;border:1px dashed var(--line)}
 .wait-bar{position:sticky;top:0;z-index:6;background:var(--acc);color:var(--acc-ink);display:none}
 .wait-bar.on{display:block}
@@ -84,10 +89,7 @@ textarea{min-height:76px;resize:vertical}
   <button type="button" class="hbtn" id="tmeta">Dados da vistoria</button>
   <div class="meta hide" id="meta">
     <div class="vrow"><div><label for="vsel">Vistoria</label><select id="vsel"></select></div><button class="btn-dark" id="vnew" type="button">+ Nova</button></div>
-    <div><label for="f-local">Canteiro / obra</label><input id="f-local" data-f="local"></div>
-    <div><label for="f-ref">Referência</label><input id="f-ref" data-f="ref" placeholder="ex.: dez/26"></div>
-    <div><label for="f-data">Data da vistoria</label><input id="f-data" data-f="data" type="date"></div>
-    <div><label for="f-resp">Responsável</label><input id="f-resp" data-f="resp"></div>
+    <div id="mf" style="display:contents"></div>
   </div>
 </div></header>
 <main class="wrap">
@@ -101,6 +103,7 @@ textarea{min-height:76px;resize:vertical}
     <button type="button" id="bedit">Editar itens</button>
     <button type="button" class="btn-acc" id="brep">Relatório</button>
   </div>
+  <div id="ibar"></div>
   <ol id="list"></ol>
   <div id="addwrap"></div>
 </main>
@@ -116,24 +119,52 @@ const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const A=window.Android||{loadState:()=>'',saveState:()=>true,ready:()=>{},openTimestamp:()=>alert('Só no celular'),scanNow:()=>{},finishPending:()=>{},pickGallery:()=>{},deletePhoto:()=>{},saveReport:()=>{},toast:m=>console.log(m),exitApp:()=>{},hasTimestamp:()=>false};
 const ITEMS=[['Foto entrada canteiro'],['Lava rodas'],['Foto vestiário'],['Foto banheiro'],['Foto refeitório'],['Foto áreas ADM'],['Foto almoxarifado'],['Foto bebedouro'],['Foto lixeiras'],['Foto baia agregados'],['Foto caçamba lixo comum'],['Foto caçamba madeira'],['Foto caçamba recicláveis'],['Foto caçamba RCC'],['Foto árvores isoladas'],['Foto kit de mitigação'],['Quadro de Gestão à Vista'],['Decantador'],['Contenção nos geradores'],['Lavador de mãos'],['Medição de ruído','medicao','dB(A)'],['Medição de fumaça','medicao','Ringelmann']];
 const NEW=[['gav','Quadro de Gestão à Vista'],['dec','Decantador'],['cge','Contenção nos geradores'],['lav','Lavador de mãos']];
+const FR_ITEMS=['A frente de serviço segue os padrões de coleta seletiva','Produtos Químicos estão em local impermeabilizado','A limpeza do banheiro químico está sendo realizada','O efluente bombeado dos poços está com grande concentração de sedimentos','O solo proveniente das escavações está sendo disposto corretamente','A frente possui masseira para preparo de concreto','As árvores estão isoladas adequadamente','Os agregados estão sendo dispostos corretamente evitando contaminação','Alguma máquina ou equipamento está com emissão de fumaça preta','Alguma máquina ou equipamento está emitindo ruído excessivo','Alguma máquina ou equipamento apresenta vazamento','A frente possui kit de mitigação para eventuais vazamentos'].map((l,i)=>({id:'f'+(i+1),label:l,kind:'foto',unit:'',num:String(i+1)}));
+const MON=[{id:'mfu',label:'Fumaça',kind:'medicao',unit:'Ringelmann',num:'M1'},{id:'mru',label:'Ruído',kind:'medicao',unit:'dB(A)',num:'M2'}];
+const FR_ALL=FR_ITEMS.concat(MON);
+const ORD=['1ª','2ª','3ª','4ª','5ª','6ª','7ª'];
+const fmtD=d=>d?d.split('-').reverse().map((x,i)=>i===2?x.slice(2):x).join('/'):'';
+const today=()=>{const d=new Date(),p=x=>String(x).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())};
+let metaKey='';
 let S=null,flt='all',editing=false,open=new Set(),timer=null,waiting=null;
 
 const V=()=>S.vistorias.find(v=>v.id===S.cur)||S.vistorias[0];
-const E=id=>{const v=V();return v.entries[id]||(v.entries[id]={st:'',obs:'',val:'',photos:[]})};
-const IT=id=>S.items.find(i=>i.id===id);
+const isF=()=>V().tipo==='frente';
+const LIST=()=>isF()?FR_ALL:S.items;
+const C=()=>{const v=V();if(v.tipo!=='frente')return v;if(!v.insp.length)v.insp.push({id:uid('n'),data:today(),entries:{}});if(!(v.ci>=0&&v.ci<v.insp.length))v.ci=v.insp.length-1;return v.insp[v.ci]};
+const E=id=>{const c=C();return c.entries[id]||(c.entries[id]={st:'',obs:'',val:'',photos:[]})};
+const IT=id=>FR_ALL.find(i=>i.id===id)||S.items.find(i=>i.id===id);
+const vLabel=x=>x.tipo==='frente'?'Frente — '+(x.frente||'sem nome')+(x.insp&&x.insp[0]&&x.insp[0].data?' ('+fmtD(x.insp[0].data)+(x.insp.length>1?' a '+fmtD(x.insp[x.insp.length-1].data):'')+')':''):'Canteiro — '+(x.local||'')+(x.ref?' '+x.ref:'');
 function fmtT(t){if(!t)return'';const d=new Date(t);return d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+' '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}
 function badge(it,e){return[e.photos.length?e.photos.length+(e.photos.length>1?' fotos':' foto'):'sem foto',e.obs?'com observação':'',it.kind==='medicao'&&e.val?e.val+' '+(it.unit||''):''].filter(Boolean).join(' · ')}
 
-function renderHead(){
+function headText(){
   const v=V();
-  $('#h1').textContent=v.local||'Checklist de canteiro';
-  $('#sub').textContent=(v.ref?'Vistoria '+v.ref:'Vistoria')+(v.data?' · '+v.data.split('-').reverse().join('/'):'');
-  $('#vsel').innerHTML=S.vistorias.map(x=>`<option value="${esc(x.id)}"${x.id===S.cur?' selected':''}>${esc((x.local||'Canteiro')+' — '+(x.ref||'sem ref.'))}</option>`).join('');
+  if(v.tipo==='frente'){$('#h1').textContent=v.frente?'Frente: '+v.frente:'Frente de serviço';$('#sub').textContent=(v.enc?'Encarregado: '+v.enc+' · ':'')+v.insp.length+' de 7 inspeções';}
+  else{$('#h1').textContent=v.local||'Checklist de canteiro';$('#sub').textContent=(v.ref?'Vistoria '+v.ref:'Vistoria')+(v.data?' · '+v.data.split('-').reverse().join('/'):'');}
+}
+function renderHead(){
+  const v=V();headText();
+  $('#vsel').innerHTML=S.vistorias.map(x=>`<option value="${esc(x.id)}"${x.id===S.cur?' selected':''}>${esc(vLabel(x))}</option>`).join('');
+  if(metaKey!==v.id){metaKey=v.id;
+    $('#mf').innerHTML=v.tipo==='frente'
+      ?`<div><label for="f-frente">Frente</label><input id="f-frente" data-f="frente"></div><div><label for="f-enc">Encarregado</label><input id="f-enc" data-f="enc"></div><div class="full"><label for="f-obs">Observações gerais (vão no campo Observações do formulário)</label><textarea id="f-obs" data-f="obs"></textarea></div>`
+      :`<div><label for="f-local">Canteiro / obra</label><input id="f-local" data-f="local"></div><div><label for="f-ref">Referência</label><input id="f-ref" data-f="ref" placeholder="ex.: dez/26"></div><div><label for="f-data">Data da vistoria</label><input id="f-data" data-f="data" type="date"></div><div><label for="f-resp">Responsável</label><input id="f-resp" data-f="resp"></div>`;
+  }
   for(const i of document.querySelectorAll('[data-f]'))if(document.activeElement!==i)i.value=v[i.dataset.f]||'';
+  renderIbar();
+}
+function renderIbar(){
+  const v=V(),B=$('#ibar');
+  if(v.tipo!=='frente'){B.className='';B.innerHTML='';return}
+  C();B.className='ibar';
+  B.innerHTML=`<div class="itabs">${v.insp.map((n,k)=>`<button type="button" data-ci="${k}" aria-pressed="${k===v.ci}">${ORD[k]} ${esc(fmtD(n.data)||'—')}</button>`).join('')}<button type="button" class="btn-acc" id="inew">${v.insp.length<7?'+ Inspeção':'+ Nova folha'}</button></div>
+  <div class="irow"><label for="fi">Data da ${ORD[v.ci]} inspeção</label><input type="date" id="fi" data-fi="1" value="${esc(C().data||'')}"><span class="spacer"></span>${v.insp.length>1?'<button type="button" id="idel">Excluir esta inspeção</button>':''}</div>`;
 }
 function renderList(){
   const v=V(),L=$('#list');
-  let rows=S.items.map((it,n)=>({it,n,e:v.entries[it.id]}));
+  const c=C(),fr=isF();if(fr)editing=false;
+  let rows=LIST().map((it,n)=>({it,n,e:c.entries[it.id]}));
   if(!editing&&flt==='pend')rows=rows.filter(r=>!(r.e&&r.e.st));
   if(!editing&&flt==='nc')rows=rows.filter(r=>r.e&&r.e.st==='nc');
   if(editing){
@@ -145,20 +176,20 @@ function renderList(){
     L.className='';
     L.innerHTML=rows.map(({it,n,e})=>{
       e=e||{st:'',obs:'',val:'',photos:[]};const o=open.has(it.id);
-      const chips=[['ok','OK'],['nc','NC'],['na','N/A']].map(([s,t])=>`<button type="button" class="chip" data-s="${s}" data-id="${esc(it.id)}" aria-pressed="${e.st===s}">${t}</button>`).join('');
+      const chips=[['ok',fr?'CF':'OK'],['nc','NC'],['na',fr?'NA':'N/A']].map(([s,t])=>`<button type="button" class="chip" data-s="${s}" data-id="${esc(it.id)}" aria-pressed="${e.st===s}">${t}</button>`).join('');
       const body=o?`<div class="bd"><div class="shoot"><button type="button" class="btn-acc" data-ts="${esc(it.id)}">Timestamp Camera</button><button type="button" data-gal="${esc(it.id)}">Galeria</button></div>
           ${e.photos.length?`<div class="ph">${e.photos.map((p,k)=>`<figure><img src="photos/${esc(p.f)}" alt="Foto ${k+1}" data-view="${esc(it.id)}" data-k="${k}" loading="lazy"><figcaption>${esc(fmtT(p.t))}</figcaption></figure>`).join('')}</div>`:''}
           ${it.kind==='medicao'?`<div class="lbl">Valor medido</div><div class="fld"><input inputmode="decimal" data-val="${esc(it.id)}" value="${esc(e.val)}" aria-label="Valor medido"><span>${esc(it.unit||'')}</span></div>`:''}
           <div class="lbl">Observações</div><textarea data-obs="${esc(it.id)}" placeholder="Situação encontrada, pendências, recomendação…">${esc(e.obs)}</textarea></div>`:'';
-      return `<li class="it${e.st?' st-'+e.st:''}${waiting===it.id?' wait':''}" id="li-${esc(it.id)}"><div class="hd"><span class="num">${n+1}</span><button type="button" class="ttl" data-tog="${esc(it.id)}">${esc(it.label)}<span class="badges">${esc(badge(it,e))}</span></button><div class="chips">${chips}</div></div>${body}</li>`;
+      return `<li class="it${e.st?' st-'+e.st:''}${waiting===it.id?' wait':''}" id="li-${esc(it.id)}"><div class="hd"><span class="num">${esc(it.num||n+1)}</span><button type="button" class="ttl" data-tog="${esc(it.id)}">${esc(it.label)}<span class="badges">${esc(badge(it,e))}</span></button><div class="chips">${chips}</div></div>${body}</li>`;
     }).join('');
   }
   $('#addwrap').innerHTML=editing?`<div class="addrow"><input id="nlab" placeholder="Novo item" aria-label="Novo item"><select id="nkind" aria-label="Tipo"><option value="foto">Foto / verificação</option><option value="medicao">Medição</option></select><input id="nunit" placeholder="Unidade" style="max-width:110px;flex:none" aria-label="Unidade"><button type="button" class="btn-acc" id="nadd">Adicionar</button></div>`:'';
-  $('#bedit').textContent=editing?'Concluir':'Editar itens';
+  $('#bedit').textContent=editing?'Concluir':'Editar itens';$('#bedit').style.display=fr?'none':'';
 }
 function renderProg(){
-  const v=V(),n=S.items.length,c={ok:0,nc:0,na:0};
-  for(const it of S.items){const e=v.entries[it.id];if(e&&c[e.st]!==undefined)c[e.st]++}
+  const L=LIST(),cc=C(),n=L.length,c={ok:0,nc:0,na:0};
+  for(const it of L){const e=cc.entries[it.id];if(e&&c[e.st]!==undefined)c[e.st]++}
   $('#pt').textContent=`${c.ok+c.nc+c.na} de ${n} verificados`;
   $('#pc').textContent=c.nc?`· ${c.nc} NC`:'';
   $('#meter').innerHTML=['ok','nc','na'].map(s=>`<i style="width:${n?c[s]/n*100:0}%;background:var(--${s})"></i>`).join('');
@@ -168,6 +199,7 @@ function render(){renderHead();renderList();renderProg();renderWait()}
 function save(){clearTimeout(timer);timer=setTimeout(()=>{if(!A.saveState(JSON.stringify(S)))A.toast('Erro ao salvar')},600)}
 function saveNow(){clearTimeout(timer);A.saveState(JSON.stringify(S))}
 
+function choose(html,opts){return new Promise(res=>{const ov=$('#ov');ov.innerHTML=`<div class="box" role="dialog"><p>${html}</p><div style="display:grid;gap:8px">${opts.map(([v,l],i)=>`<button type="button" class="${i?'':'btn-acc'}" data-ch="${esc(v)}" style="min-height:52px">${esc(l)}</button>`).join('')}<button type="button" data-ch="">Cancelar</button></div></div>`;ov.classList.add('on');ov.querySelectorAll('[data-ch]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();ov.classList.remove('on');ov.innerHTML='';res(b.dataset.ch||null)})})}
 function modal(html,withInput,def){return new Promise(res=>{const ov=$('#ov');ov.innerHTML=`<div class="box" role="dialog"><p>${html}</p>${withInput?`<input id="mi" value="${esc(def||'')}">`:''}<div class="row"><button type="button" id="mc">Cancelar</button><button type="button" class="btn-acc" id="mo">OK</button></div></div>`;ov.classList.add('on');const fin=v=>{ov.classList.remove('on');ov.innerHTML='';res(v)};$('#mc').onclick=()=>fin(null);$('#mo').onclick=()=>fin(withInput?$('#mi').value:true);if(withInput)$('#mi').focus()})}
 function viewer(id,k){
   const e=E(id),it=IT(id),p=e.photos[k];if(!p)return;const ov=$('#ov');
@@ -178,7 +210,7 @@ function viewer(id,k){
 }
 
 /* chamadas do Android */
-window.onPhotos=(id,arr)=>{if(!S||!IT(id))return;const e=E(id);const have=new Set(e.photos.map(p=>p.f));for(const p of arr)if(!have.has(p.f))e.photos.push(p);open.add(id);render();saveNow();A.toast(arr.length+(arr.length>1?' fotos adicionadas':' foto adicionada')+' em '+IT(id).label);const li=document.getElementById('li-'+id);if(li)li.scrollIntoView({block:'center'})};
+window.onPhotos=(id,arr)=>{if(!S||!IT(id))return;let c=null;const w=S.wait;if(w&&w.item===id){const v=S.vistorias.find(x=>x.id===w.v);if(v)c=v.tipo==='frente'?(v.insp[w.ci]||v.insp[0]):v}if(!c)c=C();const e=c.entries[id]||(c.entries[id]={st:'',obs:'',val:'',photos:[]});const have=new Set(e.photos.map(p=>p.f));for(const p of arr)if(!have.has(p.f))e.photos.push(p);open.add(id);render();saveNow();A.toast(arr.length+(arr.length>1?' fotos adicionadas':' foto adicionada')+' em '+IT(id).label);const li=document.getElementById('li-'+id);if(li)li.scrollIntoView({block:'center'})};
 window.onPending=id=>{waiting=id;if(S){renderList();renderWait()}};
 window.onBack=()=>{const ov=$('#ov');if(ov.classList.contains('on')){ov.classList.remove('on');ov.innerHTML='';return}if(editing){editing=false;renderList();return}saveNow();A.exitApp()};
 
@@ -186,7 +218,19 @@ window.onBack=()=>{const ov=$('#ov');if(ov.classList.contains('on')){ov.classLis
 function loadDocx(){return window.docx?Promise.resolve(window.docx):new Promise((res,rej)=>{const s=document.createElement('script');s.src='docx.umd.js';s.onload=()=>res(window.docx);s.onerror=rej;document.head.appendChild(s)})}
 async function imgData(f){const r=await fetch('photos/'+f);if(!r.ok)throw 0;const b=await r.blob();const bm=await createImageBitmap(b);return{buf:await b.arrayBuffer(),w:bm.width,h:bm.height}}
 const b64=blob=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(blob)});
-async function report(){
+function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('falha ao carregar '+src));document.head.appendChild(s)})}
+async function reportFrente(){
+  const btn=$('#brep');btn.disabled=true;btn.textContent='Gerando…';
+  try{
+    if(!window.JSZip)await loadScript('jszip.min.js');if(!window.buildFrente)await loadScript('frente.js');
+    const v=V();const blob=await window.buildFrente(v,FR_ITEMS,MON,imgData,(i,n)=>{btn.textContent=`Fotos ${i}/${n}…`});
+    const d=v.insp.map(i=>i.data).filter(Boolean).sort(),dd=x=>fmtD(x).replace(/\//g,'-');
+    const nm=('Checklist Ambiental - '+(v.frente||'frente')+(d.length?' - '+dd(d[0])+(d.length>1&&d[d.length-1]!==d[0]?' a '+dd(d[d.length-1]):''):'')).replace(/[\\/:*?"<>|]+/g,'-')+'.docx';
+    A.saveReport(nm,await b64(blob));
+  }catch(err){A.toast('Não foi possível gerar o relatório: '+(err&&err.message||err))}
+  btn.disabled=false;btn.textContent='Relatório';
+}
+async function report(){if(isF())return reportFrente();
   const btn=$('#brep');btn.disabled=true;btn.textContent='Gerando…';
   try{
     const D=await loadDocx(),v=V(),stT={ok:'Conforme',nc:'Não conforme',na:'Não se aplica','':'Pendente'};
@@ -225,8 +269,8 @@ document.addEventListener('click',async ev=>{
   const t=ev.target.closest('button,img');if(!t||!S)return;
   if(t.dataset.tog){const id=t.dataset.tog;open.has(id)?open.delete(id):open.add(id);renderList();return}
   if(t.dataset.s&&t.dataset.id){const e=E(t.dataset.id);e.st=e.st===t.dataset.s?'':t.dataset.s;renderList();renderProg();save();return}
-  if(t.dataset.ts){saveNow();waiting=t.dataset.ts;renderWait();A.openTimestamp(t.dataset.ts);return}
-  if(t.dataset.gal){saveNow();A.pickGallery(t.dataset.gal);return}
+  if(t.dataset.ts){S.wait={v:S.cur,ci:V().ci||0,item:t.dataset.ts};saveNow();waiting=t.dataset.ts;renderWait();A.openTimestamp(t.dataset.ts);return}
+  if(t.dataset.gal){S.wait={v:S.cur,ci:V().ci||0,item:t.dataset.gal};saveNow();A.pickGallery(t.dataset.gal);return}
   if(t.dataset.view){viewer(t.dataset.view,+t.dataset.k);return}
   if(t.dataset.flt){flt=t.dataset.flt;for(const b of document.querySelectorAll('[data-flt]'))b.setAttribute('aria-pressed',b===t);renderList();return}
   if(t.id==='wscan'){A.scanNow();return}
@@ -237,23 +281,30 @@ document.addEventListener('click',async ev=>{
   if(t.dataset.rm){const it=IT(t.dataset.rm);if(await modal('Remover o item “'+esc(it.label)+'”?')){S.items=S.items.filter(i=>i!==it);render();save()}return}
   if(t.dataset.mv){const k=S.items.findIndex(i=>i.id===t.dataset.mv),j=k+ +t.dataset.d;if(j<0||j>=S.items.length)return;[S.items[k],S.items[j]]=[S.items[j],S.items[k]];renderList();save();return}
   if(t.id==='nadd'){const l=$('#nlab').value.trim();if(!l)return;const k=$('#nkind').value;S.items.push({id:uid('i'),label:l,kind:k,unit:k==='medicao'?$('#nunit').value.trim():''});render();save();return}
-  if(t.id==='vnew'){const v=V();const r=await modal('Referência da nova vistoria (ex.: jan/27). Os itens são mantidos; status, fotos e observações começam em branco.',true,'');if(r===null)return;const n={id:uid('v'),local:v.local,ref:r.trim(),data:'',resp:v.resp,entries:{}};S.vistorias.push(n);S.cur=n.id;open.clear();render();saveNow();return}
+  if(t.id==='vnew'){const tipo=await choose('Que checklist você vai começar?',[['frente','Frente de serviço'],['canteiro','Canteiro']]);if(!tipo)return;
+    if(tipo==='frente'){const prev=[...S.vistorias].reverse().find(x=>x.tipo==='frente');const r=await modal('Nome da frente (ex.: PV-12 Rua do Oratório). Cada folha guarda até 7 inspeções.',true,prev?prev.frente:'');if(r===null)return;const n={id:uid('v'),tipo:'frente',frente:r.trim(),enc:prev?prev.enc:'',obs:'',ci:0,insp:[{id:uid('n'),data:today(),entries:{}}]};S.vistorias.push(n);S.cur=n.id}
+    else{const prev=[...S.vistorias].reverse().find(x=>x.tipo!=='frente')||{};const r=await modal('Referência da nova vistoria do canteiro (ex.: jan/27). Os itens são mantidos; status, fotos e observações começam em branco.',true,'');if(r===null)return;const n={id:uid('v'),tipo:'canteiro',local:prev.local||'',ref:r.trim(),data:today(),resp:prev.resp||'',entries:{}};S.vistorias.push(n);S.cur=n.id}
+    open.clear();render();saveNow();return}
+  if(t.dataset.ci){V().ci=+t.dataset.ci;open.clear();render();save();return}
+  if(t.id==='inew'){const v=V();if(v.insp.length>=7){if(!await modal('Esta folha já tem 7 inspeções. Criar uma folha nova para a mesma frente?'))return;const n={id:uid('v'),tipo:'frente',frente:v.frente,enc:v.enc,obs:'',ci:0,insp:[{id:uid('n'),data:today(),entries:{}}]};S.vistorias.push(n);S.cur=n.id}else{v.insp.push({id:uid('n'),data:today(),entries:{}});v.ci=v.insp.length-1}open.clear();render();saveNow();return}
+  if(t.id==='idel'){const v=V();if(!await modal('Excluir a '+ORD[v.ci]+' inspeção ('+esc(fmtD(C().data))+') com as fotos dela?'))return;const c=C();for(const k in c.entries)for(const p of c.entries[k].photos||[])A.deletePhoto(p.f);v.insp.splice(v.ci,1);v.ci=Math.max(0,v.ci-1);open.clear();render();saveNow();return}
 });
 document.addEventListener('input',ev=>{
   const t=ev.target;if(!S)return;
   if(t.dataset.obs){E(t.dataset.obs).obs=t.value;save();return}
   if(t.dataset.val){E(t.dataset.val).val=t.value;save();return}
   if(t.dataset.ren){const it=IT(t.dataset.ren);if(it){it.label=t.value;save()}return}
-  if(t.dataset.f){V()[t.dataset.f]=t.value;const v=V();$('#h1').textContent=v.local||'Checklist de canteiro';$('#sub').textContent=(v.ref?'Vistoria '+v.ref:'Vistoria')+(v.data?' · '+v.data.split('-').reverse().join('/'):'');save();return}
+  if(t.dataset.f){V()[t.dataset.f]=t.value;headText();save();return}
 });
 document.addEventListener('focusout',ev=>{const t=ev.target;const id=t.dataset&&(t.dataset.obs||t.dataset.val);if(!id)return;const li=t.closest('.it'),b=li&&li.querySelector('.badges');if(b)b.textContent=badge(IT(id),E(id))});
-document.addEventListener('change',ev=>{const t=ev.target;if(!S)return;if(t.id==='vsel'){S.cur=t.value;open.clear();render();saveNow()}});
+document.addEventListener('change',ev=>{const t=ev.target;if(!S)return;if(t.id==='vsel'){S.cur=t.value;open.clear();render();saveNow();return}if(t.dataset.fi){C().data=t.value;renderHead();save()}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&S)saveNow()});
 
 /* carga */
 let raw='';try{raw=A.loadState()||''}catch(e){}
 try{S=raw?JSON.parse(raw):null}catch(e){S=null}
 if(!S||!S.items){S={added:NEW.map(n=>n[0]),cur:'v1',items:ITEMS.map((x,i)=>({id:(NEW.find(n=>n[1]===x[0])||[])[0]||'i'+String(i+1).padStart(2,'0'),label:x[0],kind:x[1]||'foto',unit:x[2]||''})),vistorias:[{id:'v1',local:'Canteiro Oratório',ref:'dez/26',data:'',resp:'',entries:{}}]}}
+for(const v of S.vistorias){if(!v.tipo)v.tipo='canteiro';if(v.tipo==='frente'){v.insp=v.insp||[];v.entries=undefined}}
 if(!S.vistorias.length)S.vistorias.push({id:'v1',local:'',ref:'',data:'',resp:'',entries:{}});
 /* itens novos entram uma vez em listas já existentes, antes das medições */
 {S.added=S.added||[];let ch=false;
