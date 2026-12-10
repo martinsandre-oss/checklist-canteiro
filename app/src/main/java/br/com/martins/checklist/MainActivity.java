@@ -332,7 +332,7 @@ public class MainActivity extends Activity {
         if (req != REQ_PERM) return;
         boolean ok = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED;
         if (!ok) {
-            toast("Sem acesso às fotos, o app não consegue puxar as imagens do Timestamp Camera. Libere em Configurações > Apps > Checklist Canteiro > Permissões > Fotos.");
+            toast("Sem acesso às fotos, o app não consegue puxar as imagens do Timestamp Camera. Libere em Configurações > Apps > Checklist Ambiental > Permissões > Fotos.");
         }
         if (permThenItem != null) {
             String it = permThenItem;
@@ -351,7 +351,7 @@ public class MainActivity extends Activity {
             v.put(MediaStore.Downloads.DISPLAY_NAME, name);
             v.put(MediaStore.Downloads.MIME_TYPE,
                     "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
-            v.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Checklist Canteiro");
+            v.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Checklist Ambiental");
             Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
             if (uri == null) throw new IOException("sem acesso a Downloads");
             try (OutputStream os = getContentResolver().openOutputStream(uri)) {
@@ -360,7 +360,7 @@ public class MainActivity extends Activity {
             }
             final Uri fu = uri;
             runOnUiThread(() -> {
-                Toast.makeText(this, "Relatório salvo em Downloads/Checklist Canteiro", Toast.LENGTH_LONG).show();
+                Toast.makeText(this, "Relatório salvo em Downloads/Checklist Ambiental", Toast.LENGTH_LONG).show();
                 Intent view = new Intent(Intent.ACTION_VIEW);
                 view.setDataAndType(fu, "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
                 view.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);

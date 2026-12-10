@@ -10,7 +10,7 @@
         </intent>
     </queries>
     <application
-        android:label="Checklist Canteiro"
+        android:label="Checklist Ambiental"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:allowBackup="true"
