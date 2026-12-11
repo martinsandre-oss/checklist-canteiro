@@ -44,6 +44,8 @@ ol{list-style:none;margin:0;padding:0;display:grid;gap:10px}
 .chip[data-s=ok][aria-pressed=true]{background:var(--ok);border-color:var(--ok);color:#fff}
 .chip[data-s=nc][aria-pressed=true]{background:var(--nc);border-color:var(--nc);color:#fff}
 .chip[data-s=na][aria-pressed=true]{background:var(--na);border-color:var(--na);color:#fff}
+.chip.good[aria-pressed=true]{background:var(--ok);border-color:var(--ok);color:#fff}.chip.bad[aria-pressed=true]{background:var(--nc);border-color:var(--nc);color:#fff}
+.hint{font-size:12px;color:var(--mute);padding-left:34px;width:100%;margin-top:-2px}
 .bd{padding:4px 12px 14px;display:grid;gap:12px;border-top:1px dashed var(--line)}
 .fq{font-size:13px;color:var(--mute);padding-top:8px;font-style:italic}
 .shoot{display:grid;grid-template-columns:2fr 1fr;gap:8px;padding-top:6px}
@@ -172,6 +174,9 @@ const FR_TXT=[['Coleta Seletiva','A frente de serviço segue os padrões de cole
 const FR_ITEMS=FR_TXT.map(([s,l],i)=>({id:'f'+(i+1),short:s,label:l,kind:'foto',unit:'',num:String(i+1)}));
 const MON=[{id:'mfu',short:'Fumaça (monitoramento)',label:'Fumaça',kind:'medicao',unit:'Ringelmann',num:'M1'},{id:'mru',short:'Ruído (monitoramento)',label:'Ruído',kind:'medicao',unit:'dB(A)',num:'M2'}];
 const FR_ALL=FR_ITEMS.concat(MON);
+const ENC_ITEMS=[['Indícios de contaminação do solo devido a execução das obras?','nao'],['Indícios de contaminação da água (superficial/subterrânea) devido a execução das obras?','nao'],['Galerias pluviais danificadas ou obstruídas por resíduos da obra?','nao'],['Recomposição de superfícies?','sim'],['Desmobilização das instalações provisórias?','sim'],['Danos à vegetação nativa?','nao'],['Árvores isoladas suprimidas?','nao'],['Medidas compensatórias adotadas (plantio/restauração)?','cond'],['Existência de processos erosivos causados pela obra?','nao'],['Evidências de assoreamento em cursos d\'água causadas pela obra?','nao']].map(([l,x],i)=>({id:'e'+(i+1),label:l,exp:x,kind:'foto',unit:'',num:String(i+1)}));
+const encOk=(it,e,v)=>{if(!e||!e.st)return true;if(it.exp==='cond'){const a=v&&v.entries&&v.entries.e7;return !(a&&a.st==='sim'&&e.st==='nao')}return e.st===it.exp};
+const encHint=it=>it.exp==='sim'?'Esperado: Sim':it.exp==='nao'?'Esperado: Não':'Esperado: Sim, se houve árvore suprimida';
 const ORD=['1ª','2ª','3ª','4ª','5ª','6ª','7ª'];
 const fmtD=d=>d?d.split('-').reverse().map((x,i)=>i===2?x.slice(2):x).join('/'):'';
 const fmtDL=d=>d?d.split('-').reverse().join('/'):'';
@@ -180,19 +185,22 @@ const NE=()=>({st:'',obs:'',val:'',photos:[]});
 let metaKey='',S=null,flt='all',nflt='aberta',editing=false,grid=false,open=new Set(),timer=null,waiting=null;
 
 /* ---------- modelo ---------- */
-const MODT={frente:'frente',canteiro:'canteiro'};
-const isChk=()=>S.mod==='frente'||S.mod==='canteiro';
-const V=()=>{const t=S.mod==='frente'?'frente':'canteiro';const id=t==='frente'?S.curF:S.curC;return S.vistorias.find(v=>v.id===id&&v.tipo===t)||[...S.vistorias].reverse().find(v=>v.tipo===t)||null};
+const CUR={frente:'curF',canteiro:'curC',encerramento:'curE'};
+const isChk=()=>!!CUR[S.mod];
+const V=()=>{const t=CUR[S.mod]?S.mod:'canteiro';const id=S[CUR[t]];return S.vistorias.find(v=>v.id===id&&v.tipo===t)||[...S.vistorias].reverse().find(v=>v.tipo===t)||null};
 const isF=()=>S.mod==='frente';
-const LIST=()=>isF()?FR_ALL:S.items;
+const isE=()=>S.mod==='encerramento';
+const LIST=()=>isF()?FR_ALL:isE()?ENC_ITEMS:S.items;
+const isNC=(it,e,v)=>!!(e&&e.st)&&(it.exp?!encOk(it,e,v):e.st==='nc');
 const C=()=>{const v=V();if(v.tipo!=='frente')return v;if(!v.insp.length)v.insp.push({id:uid('n'),data:today(),entries:{}});if(!(v.ci>=0&&v.ci<v.insp.length))v.ci=v.insp.length-1;return v.insp[v.ci]};
 const E=id=>{const c=C();return c.entries[id]||(c.entries[id]=NE())};
-const IT=id=>FR_ALL.find(i=>i.id===id)||S.items.find(i=>i.id===id);
+const IT=id=>FR_ALL.find(i=>i.id===id)||ENC_ITEMS.find(i=>i.id===id)||S.items.find(i=>i.id===id);
 const NM=it=>it?(it.short||it.label):'';
-const vLabel=x=>x.tipo==='frente'?(x.frente||'sem nome')+(x.insp&&x.insp[0]&&x.insp[0].data?' ('+fmtD(x.insp[0].data)+(x.insp.length>1?' a '+fmtD(x.insp[x.insp.length-1].data):'')+')':''):(x.local||'Canteiro')+(x.ref?' — '+x.ref:'')+(x.data?' ('+fmtD(x.data)+')':'');
+const vLabel=x=>x.tipo==='encerramento'?(x.local||'Local não informado')+(x.data?' ('+fmtD(x.data)+')':''):x.tipo==='frente'?(x.frente||'sem nome')+(x.insp&&x.insp[0]&&x.insp[0].data?' ('+fmtD(x.insp[0].data)+(x.insp.length>1?' a '+fmtD(x.insp[x.insp.length-1].data):'')+')':''):(x.local||'Canteiro')+(x.ref?' — '+x.ref:'')+(x.data?' ('+fmtD(x.data)+')':'');
 function fmtT(t){if(!t)return'';const d=new Date(t);return d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+' '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}
 function badge(it,e){return[e.photos.length?e.photos.length+(e.photos.length>1?' fotos':' foto'):'sem foto',e.obs?'com observação':'',it.kind==='medicao'&&e.val?e.val+' '+(it.unit||''):''].filter(Boolean).join(' · ')}
 function newFrente(nome,prev){const n={id:uid('v'),tipo:'frente',frente:nome,enc:prev?prev.enc:'',obs:'',ci:0,insp:[{id:uid('n'),data:today(),entries:{}}]};S.vistorias.push(n);S.curF=n.id;return n}
+function newEnc(local,prev){prev=prev||{};const n={id:uid('v'),tipo:'encerramento',projeto:prev.projeto||'PGA - Obras Pacote 9',data:today(),local:local,resp:prev.resp||'',entries:{}};S.vistorias.push(n);S.curE=n.id;return n}
 function newCanteiro(ref,prev){prev=prev||{};const n={id:uid('v'),tipo:'canteiro',local:prev.local||'Canteiro Oratório',ref:ref,data:today(),resp:prev.resp||'',entries:{}};S.vistorias.push(n);S.curC=n.id;return n}
 
 /* ---------- não conformidades ---------- */
@@ -201,6 +209,8 @@ function ncAll(){
   for(const v of S.vistorias){
     if(v.tipo==='frente'){(v.insp||[]).forEach((ins,k)=>{for(const it of FR_ALL){const e=ins.entries[it.id];if(!e||!(e.st==='nc'||(e.obs&&e.obs.trim())))continue;
       out.push({key:v.id+'|'+ins.id+'|'+it.id,kind:e.st==='nc'?'nc':'obs',title:NM(it),org:'Frente '+(v.frente||'')+' · '+ORD[k]+' inspeção '+fmtDL(ins.data),data:ins.data||'',obs:e.obs||'',photos:e.photos||[],go:{mod:'frente',v:v.id,ins:ins.id,item:it.id}})}})}
+    else if(v.tipo==='encerramento'){for(const it of ENC_ITEMS){const e=v.entries[it.id];const bad=isNC(it,e,v);if(!e||!(bad||(e.obs&&e.obs.trim())))continue;
+      out.push({key:v.id+'||'+it.id,kind:bad?'nc':'obs',title:it.label+' '+(e.st==='sim'?'Sim':e.st==='nao'?'Não':''),org:'Encerramento '+(v.local||'')+(v.data?' · '+fmtDL(v.data):''),data:v.data||'',obs:e.obs||'',photos:e.photos||[],go:{mod:'encerramento',v:v.id,item:it.id}})}}
     else{for(const it of S.items){const e=v.entries[it.id];if(!e||!(e.st==='nc'||(e.obs&&e.obs.trim())))continue;
       out.push({key:v.id+'||'+it.id,kind:e.st==='nc'?'nc':'obs',title:it.label,org:'Canteiro '+(v.local||'')+(v.ref?' · '+v.ref:'')+(v.data?' · '+fmtDL(v.data):''),data:v.data||'',obs:e.obs||'',photos:e.photos||[],go:{mod:'canteiro',v:v.id,item:it.id}})}}
   }
@@ -224,24 +234,29 @@ function renderHome(){
   $('#h1').textContent='Acompanhamento ambiental';
   $('#sub').textContent=new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long'});
   const fr=S.vistorias.filter(v=>v.tipo==='frente'),ca=S.vistorias.filter(v=>v.tipo==='canteiro');
+  const en=S.vistorias.filter(v=>v.tipo==='encerramento'),le=en[en.length-1];
   const lf=fr[fr.length-1],lc=ca[ca.length-1];
   const all=ncAll(),ab=all.filter(o=>o.st==='aberta'&&o.kind!=='obs'),lt=all.filter(late);
   $('#vhome').innerHTML=`
    <button type="button" class="mod" data-go="frente"><b>Checklist Frente</b><span>${lf?'Última: '+esc(vLabel(lf)):'Nenhuma folha ainda'}</span><i class="cnt">${fr.length} ${fr.length===1?'folha':'folhas'}</i></button>
    <button type="button" class="mod" data-go="canteiro"><b>Checklist Canteiro</b><span>${lc?'Última: '+esc(vLabel(lc)):'Nenhuma vistoria ainda'}</span><i class="cnt">${ca.length} ${ca.length===1?'vistoria':'vistorias'}</i></button>
+   <button type="button" class="mod" data-go="encerramento"><b>Checklist Encerramento</b><span>${le?'Última: '+esc(vLabel(le)):'Desmobilização das frentes de obra'}</span><i class="cnt">${en.length} ${en.length===1?'vistoria':'vistorias'}</i></button>
    <button type="button" class="mod" data-go="nc"><b>Não Conformidades</b><span>O que precisa ser resolvido, com prazo e anotações</span><i class="cnt${ab.length?' alert':''}">${ab.length} ${ab.length===1?'aberta':'abertas'}</i>${lt.length?` <i class="cnt alert">${lt.length} ${lt.length===1?'vencida':'vencidas'}</i>`:''}</button>`;
 }
 function headText(){
   const v=V();
   if(v.tipo==='frente'){$('#h1').textContent='Checklist Frente';$('#sub').textContent=[v.frente||'Frente sem nome',v.enc?'Encarregado: '+v.enc:'',v.insp.length+' de 7 inspeções'].filter(Boolean).join(' · ');}
+  else if(v.tipo==='encerramento'){$('#h1').textContent='Checklist Encerramento';$('#sub').textContent=[v.local||'Local não informado',v.data?fmtDL(v.data):''].filter(Boolean).join(' · ');}
   else{$('#h1').textContent='Checklist Canteiro';$('#sub').textContent=[v.local||'',v.ref?'Vistoria '+v.ref:'',v.data?fmtDL(v.data):''].filter(Boolean).join(' · ');}
 }
 function renderHead(){
   const v=V();headText();
-  $('#vlab').textContent=isF()?'Folha da frente':'Vistoria';
+  $('#vlab').textContent=isF()?'Folha da frente':isE()?'Vistoria de encerramento':'Vistoria';
   $('#vsel').innerHTML=S.vistorias.filter(x=>x.tipo===v.tipo).map(x=>`<option value="${esc(x.id)}"${x.id===v.id?' selected':''}>${esc(vLabel(x))}</option>`).join('');
   if(metaKey!==v.id){metaKey=v.id;
-    $('#mf').innerHTML=v.tipo==='frente'
+    $('#mf').innerHTML=v.tipo==='encerramento'
+      ?`<div class="full"><label for="f-projeto">Projeto</label><input id="f-projeto" data-f="projeto"></div><div class="full"><label for="f-local">Local</label><input id="f-local" data-f="local" placeholder="ex.: Rua Conde de Sarzedas / Vila Suíça"></div><div><label for="f-data">Data da vistoria</label><input id="f-data" data-f="data" type="date"></div><div><label for="f-resp">Responsável pela vistoria</label><input id="f-resp" data-f="resp"></div>`
+      :v.tipo==='frente'
       ?`<div><label for="f-frente">Frente</label><input id="f-frente" data-f="frente"></div><div><label for="f-enc">Encarregado</label><input id="f-enc" data-f="enc"></div><div class="full"><label for="f-obs">Observações gerais (vão no campo Observações do formulário)</label><textarea id="f-obs" data-f="obs"></textarea></div>`
       :`<div><label for="f-local">Canteiro / obra</label><input id="f-local" data-f="local"></div><div><label for="f-ref">Referência</label><input id="f-ref" data-f="ref" placeholder="ex.: dez/26"></div><div><label for="f-data">Data da vistoria</label><input id="f-data" data-f="data" type="date"></div><div><label for="f-resp">Responsável</label><input id="f-resp" data-f="resp"></div>`;
   }
@@ -269,7 +284,8 @@ function renderList(){
   renderGrid();
   let rows=LIST().map((it,n)=>({it,n,e:c.entries[it.id]}));
   if(!editing&&flt==='pend')rows=rows.filter(r=>!(r.e&&r.e.st));
-  if(!editing&&flt==='nc')rows=rows.filter(r=>r.e&&r.e.st==='nc');
+  const vv=V(),en=isE();if(en)editing=false;
+  if(!editing&&flt==='nc')rows=rows.filter(r=>isNC(r.it,r.e,vv));
   if(editing){
     L.className='edit';
     L.innerHTML=rows.map(({it,n})=>`<li class="it"><div class="hd"><span class="num">${n+1}</span><input class="nm" data-ren="${esc(it.id)}" value="${esc(it.label)}" aria-label="Nome do item ${n+1}">
@@ -279,20 +295,23 @@ function renderList(){
     L.className='';
     L.innerHTML=rows.map(({it,n,e})=>{
       e=e||NE();const o=open.has(it.id);
-      const chips=[['ok',fr?'CF':'OK'],['nc','NC'],['na',fr?'NA':'N/A']].map(([s,t])=>`<button type="button" class="chip" data-s="${s}" data-id="${esc(it.id)}" aria-pressed="${e.st===s}">${t}</button>`).join('');
+      const chips=en?[['sim','Sim'],['nao','Não']].map(([s,t])=>`<button type="button" class="chip ${encOk(it,{st:s},vv)?'good':'bad'}" data-s="${s}" data-id="${esc(it.id)}" aria-pressed="${e.st===s}">${t}</button>`).join('')
+        :[['ok',fr?'CF':'OK'],['nc','NC'],['na',fr?'NA':'N/A']].map(([s,t])=>`<button type="button" class="chip" data-s="${s}" data-id="${esc(it.id)}" aria-pressed="${e.st===s}">${t}</button>`).join('');
+      const stc=e.st?(en?(encOk(it,e,vv)?' st-ok':' st-nc'):' st-'+e.st):'';
       const body=o?`<div class="bd">${it.short?`<div class="fq">${esc(it.kind==='medicao'?'Monitoramento de '+it.label.toLowerCase()+' ('+it.unit+')':'No formulário: '+it.label)}</div>`:''}<div class="shoot"><button type="button" class="btn-acc" data-ts="${esc(it.id)}">Timestamp Camera</button><button type="button" data-gal="${esc(it.id)}">Galeria</button></div>
           ${e.photos.length?`<div class="ph">${e.photos.map((p,k)=>`<figure><img src="photos/${esc(p.f)}" alt="Foto ${k+1}" data-view="${esc(it.id)}" data-k="${k}" loading="lazy"><figcaption>${esc(fmtT(p.t))}</figcaption></figure>`).join('')}</div>`:''}
           ${it.kind==='medicao'?`<div class="lbl">Valor medido</div><div class="fld"><input inputmode="decimal" data-val="${esc(it.id)}" value="${esc(e.val)}" aria-label="Valor medido"><span>${esc(it.unit||'')}</span></div>`:''}
           <div class="lbl">Observações</div><textarea data-obs="${esc(it.id)}" placeholder="Situação encontrada, pendências, recomendação…">${esc(e.obs)}</textarea></div>`:'';
-      return `<li class="it${e.st?' st-'+e.st:''}${waiting===it.id?' wait':''}" id="li-${esc(it.id)}"><div class="hd"><span class="num">${esc(it.num||n+1)}</span><button type="button" class="ttl" data-tog="${esc(it.id)}">${esc(NM(it))}<span class="badges">${esc(badge(it,e))}</span></button><div class="chips">${chips}</div></div>${body}</li>`;
+      return `<li class="it${stc}${waiting===it.id?' wait':''}" id="li-${esc(it.id)}"><div class="hd"><span class="num">${esc(it.num||n+1)}</span><button type="button" class="ttl" data-tog="${esc(it.id)}">${esc(NM(it))}<span class="badges">${esc(badge(it,e))}</span></button><div class="chips">${chips}</div>${en?`<div class="hint">${esc(encHint(it))}</div>`:''}</div>${body}</li>`;
     }).join('');
   }
   $('#addwrap').innerHTML=editing?`<div class="addrow"><input id="nlab" placeholder="Novo item" aria-label="Novo item"><select id="nkind" aria-label="Tipo"><option value="foto">Foto / verificação</option><option value="medicao">Medição</option></select><input id="nunit" placeholder="Unidade" style="max-width:110px;flex:none" aria-label="Unidade"><button type="button" class="btn-acc" id="nadd">Adicionar</button></div>`:'';
-  $('#bedit').textContent=editing?'Concluir':'Editar itens';$('#bedit').classList.toggle('hide',fr);
+  $('#bedit').textContent=editing?'Concluir':'Editar itens';$('#bedit').classList.toggle('hide',fr||en);
 }
 function renderProg(){
   const L=LIST(),cc=C(),n=L.length,c={ok:0,nc:0,na:0};
-  for(const it of L){const e=cc.entries[it.id];if(e&&c[e.st]!==undefined)c[e.st]++}
+  if(isE()){for(const it of L){const e=cc.entries[it.id];if(e&&e.st){encOk(it,e,cc)?c.ok++:c.nc++}}}
+  else for(const it of L){const e=cc.entries[it.id];if(e&&c[e.st]!==undefined)c[e.st]++}
   $('#pt').textContent=`${c.ok+c.nc+c.na} de ${n} verificados`;
   $('#pc').textContent=c.nc?`· ${c.nc} NC`:'';
   $('#meter').innerHTML=['ok','nc','na'].map(s=>`<i style="width:${n?c[s]/n*100:0}%;background:var(--${s})"></i>`).join('');
@@ -325,6 +344,7 @@ function saveNow(){clearTimeout(timer);A.saveState(JSON.stringify(S))}
 async function goMod(m){
   if(m==='frente'&&!S.vistorias.some(v=>v.tipo==='frente')){const r=await modal('Nome da primeira frente (ex.: PV-12 Rua do Oratório). Cada folha guarda até 7 inspeções.',true,'');if(r===null)return;newFrente(r.trim())}
   if(m==='canteiro'&&!S.vistorias.some(v=>v.tipo==='canteiro'))newCanteiro('',null);
+  if(m==='encerramento'&&!S.vistorias.some(v=>v.tipo==='encerramento')){const r=await modal('Local da obra a encerrar (ex.: Rua Conde de Sarzedas / Vila Suíça):',true,'');if(r===null)return;newEnc(r.trim(),null)}
   S.mod=m;open.clear();grid=false;editing=false;metaKey='';flt='all';
   for(const b of document.querySelectorAll('[data-flt]'))b.setAttribute('aria-pressed',b.dataset.flt==='all');
   window.scrollTo(0,0);render();save();
@@ -360,7 +380,55 @@ async function reportFrente(){
   }catch(err){A.toast('Não foi possível gerar o relatório: '+(err&&err.message||err))}
   btn.disabled=false;btn.textContent='Relatório';
 }
-async function report(){if(isF())return reportFrente();
+async function reportEnc(){
+  const btn=$('#brep');btn.disabled=true;btn.textContent='Gerando…';
+  try{
+    if(!window.docx)await loadScript('docx.umd.js');
+    const D=window.docx,v=V(),F='Verdana',G='0B4D2C';
+    const W=[6070,760,760,2876],TW=10466;
+    const bd={style:D.BorderStyle.SINGLE,size:6,color:'000000'},nb={style:D.BorderStyle.NONE,size:0,color:'FFFFFF'};
+    const R=(t,o={})=>new D.TextRun({text:t,bold:o.b,size:o.s||20,font:F,color:o.c});
+    const cell=(t,o={})=>new D.TableCell({width:{size:o.w,type:D.WidthType.DXA},columnSpan:o.span,verticalAlign:D.VerticalAlign.CENTER,borders:o.borders||{top:bd,bottom:bd,left:bd,right:bd},
+      margins:{top:70,bottom:70,left:110,right:110},children:(Array.isArray(t)?t:[t]).map(x=>new D.Paragraph({alignment:o.al||D.AlignmentType.CENTER,children:[R(x,o)]}))});
+    let logo=null;try{const r=await fetch('logo_consorcio.jpg');const b=await r.blob();const bm=await createImageBitmap(b);logo={buf:await b.arrayBuffer(),w:bm.width,h:bm.height}}catch(x){}
+    const up=s=>(s||'').toUpperCase();
+    const rows=[];
+    rows.push(new D.TableRow({children:[
+      new D.TableCell({width:{size:W[0]+W[1]+W[2],type:D.WidthType.DXA},columnSpan:3,verticalAlign:D.VerticalAlign.CENTER,borders:{top:bd,bottom:bd,left:bd,right:nb},margins:{top:200,bottom:200,left:200,right:110},
+        children:[new D.Paragraph({children:[R('Checklist - Desmobilização das Frente de Obras',{b:true,s:28,c:G})]})]}),
+      new D.TableCell({width:{size:W[3],type:D.WidthType.DXA},verticalAlign:D.VerticalAlign.CENTER,borders:{top:bd,bottom:bd,left:nb,right:bd},margins:{top:80,bottom:80,left:80,right:110},
+        children:[new D.Paragraph({alignment:D.AlignmentType.RIGHT,children:logo?[new D.ImageRun({data:logo.buf,transformation:{width:150,height:Math.round(150*logo.h/logo.w)}})]:[R('')]})]})]}));
+    for(const [l,val] of [['Projeto:',v.projeto||''],['Data da vistoria:',v.data?fmtDL(v.data):''],['Local:',up(v.local)],['Responsável pela vistoria:',up(v.resp)]])
+      rows.push(new D.TableRow({children:[cell(l,{w:W[0],b:true,s:24}),cell(val,{w:W[1]+W[2]+W[3],span:3,b:true,s:l==='Local:'?20:24,al:D.AlignmentType.LEFT})]}));
+    rows.push(new D.TableRow({children:[cell('Aspectos Ambientais Verificados',{w:TW,span:4,b:true,s:18})]}));
+    rows.push(new D.TableRow({tableHeader:true,children:[cell('Aspectos',{w:W[0],b:true,s:18}),cell('Sim',{w:W[1],b:true,s:18}),cell('Não',{w:W[2],b:true,s:18}),cell('Observações',{w:W[3],b:true,s:18})]}));
+    for(const it of ENC_ITEMS){const e=v.entries[it.id]||NE();
+      rows.push(new D.TableRow({children:[cell(it.label,{w:W[0],s:18}),cell(e.st==='sim'?'X':'',{w:W[1],s:18}),cell(e.st==='nao'?'X':'',{w:W[2],s:18}),cell(e.obs||'',{w:W[3],s:16,al:D.AlignmentType.LEFT})]}))}
+    const kids=[new D.Table({width:{size:TW,type:D.WidthType.DXA},columnWidths:W,rows})];
+    const withPh=ENC_ITEMS.filter(it=>(v.entries[it.id]||NE()).photos.length);
+    if(withPh.length){
+      const tot=withPh.reduce((a,it)=>a+v.entries[it.id].photos.length,0);let i=0;
+      kids.push(new D.Paragraph({pageBreakBefore:true,spacing:{after:60},children:[R('ANEXO FOTOGRÁFICO',{b:true,s:28,c:G})]}));
+      kids.push(new D.Paragraph({spacing:{after:200},children:[R('Local: '+up(v.local)+(v.data?'   ·   Data da vistoria: '+fmtDL(v.data):''),{s:18})]}));
+      for(const it of withPh){const e=v.entries[it.id];
+        kids.push(new D.Paragraph({keepNext:true,spacing:{before:200,after:60},children:[R(it.num+'. '+it.label+(e.st?' — '+(e.st==='sim'?'Sim':'Não'):''),{b:true,s:20,c:isNC(it,e,v)?'C00000':undefined})]}));
+        if(e.obs)kids.push(new D.Paragraph({keepNext:true,spacing:{after:60},children:[R(e.obs,{s:18})]}));
+        for(let k=0;k<e.photos.length;k+=2){const runs=[],caps=[];
+          for(const ph of e.photos.slice(k,k+2)){i++;btn.textContent=`Fotos ${i}/${tot}…`;
+            try{const d=await imgData(ph.f);const w=300,hh=Math.min(Math.round(w*d.h/d.w),420);runs.push(new D.ImageRun({data:d.buf,transformation:{width:w,height:hh}}),new D.TextRun('   '));caps.push('Foto '+(k+caps.length+1)+(ph.t?' — '+fmtT(ph.t):''))}
+            catch(x){caps.push('[foto indisponível]')}}
+          kids.push(new D.Paragraph({keepNext:true,spacing:{before:80},children:runs}));kids.push(new D.Paragraph({spacing:{after:120},children:[R(caps.join('      |      '),{s:16,c:'595959'})]}))}
+      }
+    }
+    const doc=new D.Document({creator:'Checklist Ambiental',title:'Checklist - Desmobilização das Frente de Obras',styles:{default:{document:{run:{font:F,size:20}}}},
+      sections:[{properties:{page:{size:{width:11906,height:16838},margin:{top:720,bottom:720,left:720,right:720}}},children:kids}]});
+    const blob=await D.Packer.toBlob(doc);
+    const nm=['Checklist Encerramento',v.local,v.data?fmtD(v.data).replace(/\//g,'-'):''].filter(Boolean).join(' - ').replace(/\s+/g,' ').replace(/[\\/:*?"<>|]+/g,'-')+'.docx';
+    A.saveReport(nm,await b64(blob));
+  }catch(err){A.toast('Não foi possível gerar o relatório: '+(err&&err.message||err))}
+  btn.disabled=false;btn.textContent='Relatório';
+}
+async function report(){if(isF())return reportFrente();if(isE())return reportEnc();
   const btn=$('#brep');btn.disabled=true;btn.textContent='Gerando…';
   try{
     if(!window.docx)await loadScript('docx.umd.js');
@@ -417,7 +485,8 @@ document.addEventListener('click',async ev=>{
   if(t.dataset.mv){const k=S.items.findIndex(i=>i.id===t.dataset.mv),j=k+ +t.dataset.d;if(j<0||j>=S.items.length)return;[S.items[k],S.items[j]]=[S.items[j],S.items[k]];renderList();save();return}
   if(t.id==='nadd'){const l=$('#nlab').value.trim();if(!l)return;const k=$('#nkind').value;S.items.push({id:uid('i'),label:l,kind:k,unit:k==='medicao'?$('#nunit').value.trim():''});render();save();return}
   if(t.id==='vnew'){
-    if(isF()){const prev=V();const r=await modal('Nome da frente (ex.: PV-12 Rua do Oratório). Cada folha guarda até 7 inspeções.',true,prev?prev.frente:'');if(r===null)return;newFrente(r.trim(),prev)}
+    if(isE()){const r=await modal('Local da obra a encerrar (ex.: Rua Conde de Sarzedas / Vila Suíça):',true,'');if(r===null)return;newEnc(r.trim(),V())}
+    else if(isF()){const prev=V();const r=await modal('Nome da frente (ex.: PV-12 Rua do Oratório). Cada folha guarda até 7 inspeções.',true,prev?prev.frente:'');if(r===null)return;newFrente(r.trim(),prev)}
     else{const r=await modal('Referência da nova vistoria do canteiro (ex.: jan/27). Os itens são mantidos; status, fotos e observações começam em branco.',true,'');if(r===null)return;newCanteiro(r.trim(),V())}
     open.clear();grid=false;render();saveNow();return}
   if(t.dataset.ci){V().ci=+t.dataset.ci;open.clear();render();save();return}
@@ -429,7 +498,7 @@ document.addEventListener('click',async ev=>{
   if(t.dataset.ncs){const m=ncMeta(t.dataset.ncs);if(m.st==='resolvida'){m.st='aberta';m.resolvido=''}else{m.st='resolvida';m.resolvido=today()}renderNC();saveNow();return}
   if(t.dataset.ncdel){if(!await modal('Excluir esta pendência?'))return;S.nc.manual=S.nc.manual.filter(m=>'m:'+m.id!==t.dataset.ncdel);renderNC();saveNow();return}
   if(t.dataset.ncgo){const o=(window._ncIndex||{})[t.dataset.ncgo];if(!o||!o.go)return;const g=o.go,v=S.vistorias.find(x=>x.id===g.v);if(!v)return;
-    if(g.mod==='frente'){S.curF=v.id;const k=v.insp.findIndex(i=>i.id===g.ins);if(k>=0)v.ci=k}else S.curC=v.id;
+    if(g.mod==='frente'){S.curF=v.id;const k=v.insp.findIndex(i=>i.id===g.ins);if(k>=0)v.ci=k}else S[CUR[g.mod]]=v.id;
     await goMod(g.mod);open.add(g.item);renderList();const li=document.getElementById('li-'+g.item);if(li)li.scrollIntoView({block:'center'});return}
 });
 document.addEventListener('input',ev=>{
@@ -444,7 +513,7 @@ document.addEventListener('input',ev=>{
 });
 document.addEventListener('focusout',ev=>{const t=ev.target;const id=t.dataset&&(t.dataset.obs||t.dataset.val);if(!id)return;const li=t.closest('.it'),b=li&&li.querySelector('.badges');if(b)b.textContent=badge(IT(id),E(id))});
 document.addEventListener('change',ev=>{const t=ev.target;if(!S)return;
-  if(t.id==='vsel'){if(isF())S.curF=t.value;else S.curC=t.value;open.clear();grid=false;render();saveNow();return}
+  if(t.id==='vsel'){S[CUR[S.mod]]=t.value;open.clear();grid=false;render();saveNow();return}
   if(t.dataset.fi){C().data=t.value;renderHead();if(grid)renderGrid();save();return}
   if(t.dataset.ncp){ncMeta(t.dataset.ncp).prazo=t.value;renderNC();save();return}
   if(t.id==='ncobs'){renderNC();return}});
@@ -460,7 +529,8 @@ if(!S.vistorias.length)S.vistorias.push({id:'v1',tipo:'canteiro',local:'Canteiro
 if(S.cur!==undefined){const v=S.vistorias.find(x=>x.id===S.cur);if(v){if(v.tipo==='frente')S.curF=v.id;else S.curC=v.id}delete S.cur}
 if(!S.curC){const c=[...S.vistorias].reverse().find(v=>v.tipo==='canteiro');if(c)S.curC=c.id}
 if(!S.curF){const f=[...S.vistorias].reverse().find(v=>v.tipo==='frente');if(f)S.curF=f.id}
-if(!S.mod||(S.mod==='frente'&&!S.curF)||(S.mod==='canteiro'&&!S.curC))S.mod='home';
+if(!S.curE){const x=[...S.vistorias].reverse().find(v=>v.tipo==='encerramento');if(x)S.curE=x.id}
+if(!S.mod||(CUR[S.mod]&&!S[CUR[S.mod]])||(!CUR[S.mod]&&S.mod!=='home'&&S.mod!=='nc'))S.mod='home';
 S.nc=S.nc||{};S.nc.meta=S.nc.meta||{};S.nc.manual=S.nc.manual||[];
 /* itens novos entram uma vez em listas já existentes, antes das medições */
 {S.added=S.added||[];
