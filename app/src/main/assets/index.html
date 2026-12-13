@@ -252,7 +252,7 @@ function renderLocais(){
   for(const l of S.locais){const rs=recsOf(t,l.id);(rs.length?used:others).push({l,rs,last:rs.length?rs[rs.length-1]:null})}
   used.sort((a,b)=>(b.last.data||'').localeCompare(a.last.data||'')||(b.last.criado||0)-(a.last.criado||0));
   others.sort((a,b)=>a.l.nome.localeCompare(b.l.nome,'pt'));
-  const row=({l,rs,last})=>`<li class="loc"><button type="button" class="go" data-loc="${esc(l.id)}"><b>${esc(l.nome)}</b><span>${last?'Última: '+esc(fmtDL(last.data))+' · '+rs.length+(rs.length===1?' inspeção':' inspeções'):'Sem inspeções deste checklist'}</span></button>${locEdit?`<button type="button" class="sm" data-lren="${esc(l.id)}">Renomear</button>${S.recs.some(r=>r.local===l.id)||S.ncs.some(n=>n.local===l.id)?'':`<button type="button" class="sm" data-ldel="${esc(l.id)}">Excluir</button>`}`:''}</li>`;
+  const row=({l,rs,last})=>`<li class="loc"><button type="button" class="go" data-loc="${esc(l.id)}"><b>${esc(l.nome)}</b><span>${last?'Última: '+esc(fmtDL(last.data))+' · '+rs.length+(rs.length===1?' inspeção':' inspeções'):'Sem inspeções deste checklist'}</span></button>${locEdit?`<button type="button" class="sm" data-lren="${esc(l.id)}">Renomear</button><button type="button" class="sm" data-ldel="${esc(l.id)}">Excluir</button>`:''}</li>`;
   $('#main').innerHTML=`<div class="tools"><button type="button" class="btn-acc" id="lnew">+ Novo local</button><span class="spacer"></span>${S.locais.length?`<button type="button" id="ledit">${locEdit?'Concluir':'Editar locais'}</button>`:''}</div>
    ${used.length?`<ul>${used.map(row).join('')}</ul>`:''}
    ${others.length?`<div class="grp" style="margin-top:18px">${used.length?'Outros locais':'Locais cadastrados'}</div><ul style="margin-top:8px">${others.map(row).join('')}</ul>`:''}
@@ -487,7 +487,13 @@ document.addEventListener('click',async ev=>{
   if(t.id==='ledit'){locEdit=!locEdit;render();return}
   if(d.loc){openToday(view.t,d.loc);return}
   if(d.lren){const l=L(d.lren);const n=await modal('Novo nome do local:',true,l.nome);if(n===null||!n.trim())return;l.nome=n.trim();render();saveNow();return}
-  if(d.ldel){const l=L(d.ldel);if(!await modal('Excluir o local “'+esc(l.nome)+'”?'))return;S.locais=S.locais.filter(x=>x!==l);render();saveNow();return}
+  if(d.ldel){const l=L(d.ldel);const rs=S.recs.filter(r=>r.local===l.id),ns=S.ncs.filter(n=>n.local===l.id);
+    const det=[];for(const t of TORD){const k=rs.filter(r=>r.tipo===t).length;if(k)det.push(k+' '+(k===1?'inspeção':'inspeções')+' do '+TIPOS[t].nome)}if(ns.length)det.push(ns.length+(ns.length===1?' não conformidade':' não conformidades'));
+    if(!await modal('Excluir o local “'+esc(l.nome)+'”?'+(det.length?'<br><br>Também serão apagadas, com as fotos:<br>• '+det.map(esc).join('<br>• '):''),false,'','Excluir'))return;
+    S.recs=S.recs.filter(r=>r.local!==l.id);S.ncs=S.ncs.filter(n=>n.local!==l.id);
+    for(const r of rs){for(const k in S.ncm)if(k.startsWith(r.id+'|'))delete S.ncm[k];for(const k in S.pam)if(k.startsWith(r.id+'|'))delete S.pam[k]}
+    for(const r of rs)for(const k in r.entries)for(const p of r.entries[k].photos||[])dropFile(p.f);for(const n of ns)for(const p of n.photos||[])dropFile(p.f);
+    S.locais=S.locais.filter(x=>x!==l);render();saveNow();A.toast('Local excluído');return}
   /* checklist */
   if(t.id==='tmeta'){metaOpen=!metaOpen;$('#meta').classList.toggle('hide',!metaOpen);return}
   if(d.tog){open.has(d.tog)?open.delete(d.tog):open.add(d.tog);renderChk();return}
