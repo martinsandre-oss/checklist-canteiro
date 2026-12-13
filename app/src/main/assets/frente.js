@@ -2,7 +2,8 @@
    F = {frente, enc, obs, insp:[{data:'2026-12-09', entries:{id:{st,obs,val,photos:[{f,t}]}}}]}
    ITEMS = 12 itens na ordem do formulário; MON = [{id,label,unit}] fumaça e ruído.
    getPhoto(f) -> Promise<{buf:ArrayBuffer,w,h}> */
-window.buildFrente = async function (F, ITEMS, MON, getPhoto, onProg) {
+window.buildFrente = async function (F, ITEMS, MON, getPhoto, onProg, EXTRA) {
+  EXTRA = EXTRA || [];
   const NS = {
     w: 'http://schemas.openxmlformats.org/wordprocessingml/2006/main',
     r: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships',
@@ -12,7 +13,7 @@ window.buildFrente = async function (F, ITEMS, MON, getPhoto, onProg) {
   };
   const W = NS.w;
   const xe = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const MARK = { ok: 'CF', nc: 'NC', na: 'NA' };
+  const MARK = { ok: 'CF', nc: 'NC', na: 'NA', sim: 'Sim', nao: 'Não' };
   const fmtD = d => d ? d.split('-').reverse().map((x, i) => i === 2 ? x.slice(2) : x).join('/') : '';
   const fmtDL = d => d ? d.split('-').reverse().join('/') : '';
   const fmtT = t => { if (!t) return ''; const d = new Date(t); return d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); };
@@ -66,25 +67,46 @@ window.buildFrente = async function (F, ITEMS, MON, getPhoto, onProg) {
   // monitoramentos: SIM quando houve medição/registro em alguma inspeção
   MON.forEach((m, n) => {
     const c = cells(20 + n); const last = c[c.length - 1];
-    const done = insp.some(ins => { const e = ins.entries[m.id]; return e && (e.val || e.st); });
+    const done = insp.some(ins => { const e = ins.entries[m.id]; return e && (e.st === 'sim' || (!!e.val && e.st !== 'nao')); });
     const ts = last.getElementsByTagNameNS(W, 't');
     if (ts.length) { ts[0].textContent = done ? 'SIM' : 'NÃO'; for (let i = 1; i < ts.length; i++) ts[i].textContent = ''; }
   });
   // observações
   const lines = [];
-  if (F.obs) lines.push(F.obs);
+  if (F.obs) lines.push(...String(F.obs).split(/\n+/).filter(Boolean));
   insp.forEach((ins, k) => {
     const tag = ORD[k] + ' insp. (' + fmtD(ins.data) + ')';
     const mon = MON.map(m => { const e = ins.entries[m.id]; return e && e.val ? m.label + ': ' + e.val + ' ' + (m.unit || '') : ''; }).filter(Boolean);
     if (mon.length) lines.push(tag + ' – ' + mon.join('; '));
-    ITEMS.forEach((it, n) => { const e = ins.entries[it.id]; if (e && e.obs) lines.push(tag + ' – item ' + (n + 1) + (e.st ? ' (' + MARK[e.st] + ')' : '') + ': ' + e.obs); });
+    ITEMS.concat(EXTRA).forEach((it, n) => { const e = ins.entries[it.id]; if (e && e.obs) lines.push(tag + ' – item ' + (it.num || (n + 1)) + (e.st ? ' (' + MARK[e.st] + ')' : '') + ': ' + e.obs); });
     MON.forEach(m => { const e = ins.entries[m.id]; if (e && e.obs) lines.push(tag + ' – ' + m.label + ': ' + e.obs); });
   });
   const obsCell = cells(22)[0];
-  for (const l of lines) { const p = el('p'); p.appendChild(run(l, { sz: 16 })); obsCell.appendChild(p); }
+  for (const l of lines) { const p = el('p'); const pp = el('pPr'); pp.appendChild(el('spacing', { before: '0', after: '0', line: '240', lineRule: 'auto' })); p.appendChild(pp); p.appendChild(run(l, { sz: 16 })); obsCell.appendChild(p); }
+
+  const body0 = doc.getElementsByTagNameNS(W, 'body')[0];
+  const sect0 = kids(body0, 'sectPr')[0];
+  const addXml = s => { const f = new DOMParser().parseFromString('<root xmlns:w="' + NS.w + '" xmlns:r="' + NS.r + '" xmlns:wp="' + NS.wp + '" xmlns:a="' + NS.a + '" xmlns:pic="' + NS.pic + '">' + s + '</root>', 'application/xml'); for (const n of Array.from(f.documentElement.childNodes)) body0.insertBefore(doc.importNode(n, true), sect0); };
+  // página 2: perguntas complementares (não fazem parte do formulário oficial)
+  if (EXTRA.length) {
+    const R = (t, o) => { o = o || {}; return '<w:r><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/>' + (o.b ? '<w:b/>' : '') + (o.color ? '<w:color w:val="' + o.color + '"/>' : '') + '<w:sz w:val="' + (o.sz || 18) + '"/><w:szCs w:val="' + (o.sz || 18) + '"/></w:rPr><w:t xml:space="preserve">' + xe(t) + '</w:t></w:r>'; };
+    const Pp = (inner, o) => { o = o || {}; return '<w:p><w:pPr>' + (o.brk ? '<w:pageBreakBefore/>' : '') + '<w:spacing w:before="' + (o.before || 0) + '" w:after="' + (o.after || 0) + '" w:line="240" w:lineRule="auto"/>' + (o.center ? '<w:jc w:val="center"/>' : '') + '</w:pPr>' + inner + '</w:p>'; };
+    const B = '<w:tcBorders><w:top w:val="single" w:sz="4" w:space="0" w:color="000000"/><w:left w:val="single" w:sz="4" w:space="0" w:color="000000"/><w:bottom w:val="single" w:sz="4" w:space="0" w:color="000000"/><w:right w:val="single" w:sz="4" w:space="0" w:color="000000"/></w:tcBorders>';
+    const C = (w, inner, o) => { o = o || {}; return '<w:tc><w:tcPr><w:tcW w:w="' + w + '" w:type="dxa"/>' + (o.span ? '<w:gridSpan w:val="' + o.span + '"/>' : '') + B + (o.fill ? '<w:shd w:val="clear" w:color="auto" w:fill="' + o.fill + '"/>' : '') + '<w:vAlign w:val="center"/></w:tcPr>' + Pp(inner, { center: o.center, before: 40, after: 40 }) + '</w:tc>'; };
+    const WC = [567, 3402, 951, 951, 951, 951, 951, 951, 951], TW = WC.reduce((a, b) => a + b, 0);
+    let t = '<w:tbl><w:tblPr><w:tblW w:w="' + TW + '" w:type="dxa"/><w:jc w:val="center"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>' + WC.map(w => '<w:gridCol w:w="' + w + '"/>').join('') + '</w:tblGrid>';
+    t += '<w:tr>' + C(TW, R('CHECK LIST AMBIENTAL – ITENS COMPLEMENTARES', { b: true, sz: 24 }), { span: 9, center: true, fill: 'D9D9D9' }) + '</w:tr>';
+    t += '<w:tr>' + C(WC[0] + WC[1], R('FRENTE: ', { b: true }) + R(F.frente || ''), { span: 2 }) + C(TW - WC[0] - WC[1], R('ENCARREGADO: ', { b: true }) + R(F.enc || ''), { span: 7 }) + '</w:tr>';
+    t += '<w:tr>' + C(WC[0], R('Nº', { b: true }), { center: true, fill: 'F2F2F2' }) + C(WC[1], R('PERGUNTA', { b: true }), { center: true, fill: 'F2F2F2' }) + ORD.map((o, k) => C(WC[2], R(o + (insp[k] ? ' ' + fmtD(insp[k].data) : ''), { b: true, sz: 15 }), { center: true, fill: 'F2F2F2' })).join('') + '</w:tr>';
+    for (const it of EXTRA) {
+      t += '<w:tr>' + C(WC[0], R(it.num, { b: true }), { center: true }) + C(WC[1], R(it.label, { sz: 17 })) + ORD.map((o, k) => { const e = insp[k] && insp[k].entries[it.id]; const m = e && MARK[e.st]; return C(WC[2], m ? R(m, { b: true, color: e.st === 'nc' ? 'C00000' : undefined }) : '', { center: true }); }).join('') + '</w:tr>';
+    }
+    t += '<w:tr>' + C(TW, R('CF – Conforme   ·   NC – Não Conforme   ·   NA – Não se aplica', { sz: 16, color: '595959' }), { span: 9 }) + '</w:tr></w:tbl>';
+    addXml(Pp(R('ITENS COMPLEMENTARES DO CHECKLIST FRENTE', { b: true, sz: 28 }), { brk: true, after: 160 }) + t);
+  }
 
   // anexo fotográfico
-  const allItems = ITEMS.map((it, n) => ({ it, label: (n + 1) + '. ' + it.label })).concat(MON.map((m, n) => ({ it: m, label: 'Monitoramento ' + (n + 1) + '. ' + m.label })));
+  const allItems = ITEMS.concat(EXTRA).map((it, n) => ({ it, label: (it.num || (n + 1)) + '. ' + it.label })).concat(MON.map(m => ({ it: m, label: m.label })));
   const groups = [];
   insp.forEach((ins, k) => allItems.forEach(({ it, label }) => { const e = ins.entries[it.id]; if (e && e.photos && e.photos.length) groups.push({ k, ins, it, label, e }); }));
   const total = groups.reduce((a, g) => a + g.e.photos.length, 0);

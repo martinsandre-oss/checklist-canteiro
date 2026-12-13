@@ -53,6 +53,7 @@ public class MainActivity extends Activity {
     static final String HOST = "app.local";
     static final int REQ_GALLERY = 11;
     static final int REQ_PERM = 12;
+    static final int REQ_PDF = 13;
     static final long PENDING_MAX_MS = 30L * 60L * 1000L;
 
     WebView web;
@@ -60,6 +61,7 @@ public class MainActivity extends Activity {
     boolean pageReady = false;
     String permThenItem = null;
     String galleryItem = null;
+    String pendingPdf = null;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -81,6 +83,11 @@ public class MainActivity extends Activity {
                 String p = u.getPath();
                 if (p == null || p.equals("/") || p.isEmpty()) p = "/index.html";
                 try {
+                    if (p.startsWith("/fva/")) {
+                        File f = new File(fvaDir(), new File(p).getName());
+                        if (!f.exists()) return notFound();
+                        return new WebResourceResponse("application/pdf", null, new FileInputStream(f));
+                    }
                     if (p.startsWith("/photos/")) {
                         File f = new File(photoDir(), new File(p).getName());
                         if (!f.exists()) return notFound();
@@ -100,6 +107,59 @@ public class MainActivity extends Activity {
         });
         setContentView(web);
         web.loadUrl("https://" + HOST + "/index.html");
+        handleIntent(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleIntent(intent);
+    }
+
+    File fvaDir() {
+        File d = new File(getCacheDir(), "fva");
+        if (!d.exists()) d.mkdirs();
+        return d;
+    }
+
+    /* PDF recebido pelo "Compartilhar" ou "Abrir com" */
+    void handleIntent(Intent in) {
+        if (in == null) return;
+        Uri u = null;
+        String a = in.getAction();
+        if (Intent.ACTION_SEND.equals(a)) u = in.getParcelableExtra(Intent.EXTRA_STREAM);
+        else if (Intent.ACTION_VIEW.equals(a)) u = in.getData();
+        if (u == null) return;
+        in.setAction(Intent.ACTION_MAIN);
+        final Uri fu = u;
+        new Thread(() -> receivePdf(fu)).start();
+    }
+
+    void receivePdf(Uri u) {
+        try {
+            File[] old = fvaDir().listFiles();
+            if (old != null) for (File f : old) f.delete();
+            String name = "fva-" + System.currentTimeMillis() + ".pdf";
+            File out = new File(fvaDir(), name);
+            try (InputStream is = getContentResolver().openInputStream(u); OutputStream os = new FileOutputStream(out)) {
+                if (is == null) throw new IOException("arquivo vazio");
+                byte[] b = new byte[65536];
+                int n;
+                while ((n = is.read(b)) > 0) os.write(b, 0, n);
+            }
+            pendingPdf = "fva/" + name;
+            if (pageReady) deliverPdf();
+        } catch (Exception e) {
+            toast("Não foi possível abrir o PDF: " + e.getMessage());
+        }
+    }
+
+    void deliverPdf() {
+        if (pendingPdf == null) return;
+        String p = pendingPdf;
+        pendingPdf = null;
+        js("window.onPdf && window.onPdf(" + JSONObject.quote(p) + ",'')");
     }
 
     WebResourceResponse notFound() {
@@ -287,6 +347,13 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == REQ_PDF) {
+            if (res == RESULT_OK && data != null && data.getData() != null) {
+                final Uri pu = data.getData();
+                new Thread(() -> receivePdf(pu)).start();
+            }
+            return;
+        }
         if (req != REQ_GALLERY || res != RESULT_OK || data == null) return;
         final String item = galleryItem != null ? galleryItem : prefs.getString("galleryItem", null);
         if (item == null) return;
@@ -415,6 +482,21 @@ public class MainActivity extends Activity {
             String it = prefs.getString("pendingItem", null);
             if (it != null) js("window.onPending && window.onPending(" + JSONObject.quote(it) + ")");
             runOnUiThread(() -> scanPending(false));
+            deliverPdf();
+        }
+
+        @JavascriptInterface
+        public void pickPdf() {
+            runOnUiThread(() -> {
+                Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+                i.setType("application/pdf");
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                try {
+                    startActivityForResult(Intent.createChooser(i, "Escolher a FVA (PDF)"), REQ_PDF);
+                } catch (Exception e) {
+                    toast("Não foi possível abrir o seletor de arquivos.");
+                }
+            });
         }
 
         @JavascriptInterface
